@@ -22,6 +22,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.21.2",
+    date: "2026-12-09",
+    title: "Alt bilgide geliştirici satırı; SoftwareApplication JSON-LD'de creator; 4.21.1 geri alındı",
+    items: [
+      "Bütün alt bilgilerde (ana sayfa, herkese açık sayfalar, Studio, paylaşım sayfası) \"Prompter.Monster © yıl\" yanında \"Geliştirici: By Mehmet KURU Dev\" → https://mehmetkuru.dev/ (İngilizce sayfalarda \"Developer: By Mehmet KURU Dev\" → https://mehmetkuru.dev/en/). Aynı yazı boyutu ve renk, target=_blank + rel=noopener; nofollow ve UTM yok. Kaynak: src/lib/credits.ts, src/components/site/DeveloperCredit.tsx.",
+      "Ana sayfa ve /extensions sayfasındaki SoftwareApplication JSON-LD'ye creator: {Organization, By Mehmet KURU Dev, https://mehmetkuru.dev/}. Organization düğümlerine eklenmedi (schema.org'da Organization'ın creator alanı yok); yeni şema eklenmedi.",
+      "4.21.1 bir yanlış anlamaydı ve geri alındı: hesap sayfalarına eklenen alt bilgi, Hesabım → Eklentiler kısayolu ve paylaşım sayfasının yeni alt bilgisi kaldırıldı (önceki hâline döndü). SiteFooter yalnız herkese açık sayfalarda, önceki alt bilgiyle aynı işaretlemeyle.",
+    ],
+  },
+  {
     version: "4.21.1",
     date: "2026-12-09",
     title: "Alt bilgi her sayfada: hesap ve paylaşım sayfaları",

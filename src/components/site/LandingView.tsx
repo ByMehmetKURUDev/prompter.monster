@@ -1,9 +1,11 @@
 import { ArrowRight, Check, Layers, Sparkles, Users, Zap } from "lucide-react";
 import Link from "next/link";
 import { EXPERTS, FORMATS, MEGA_CHAIN_STEPS } from "@/lib/data";
+import { CREATOR_LD } from "@/lib/credits";
 import { lhref, type Locale } from "@/lib/i18n";
 import { pagesByCategory } from "@/lib/seo";
 import { DEFAULT_PUBLIC } from "@/lib/settings";
+import { DeveloperCredit } from "./DeveloperCredit";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { LegalLinks } from "./LegalLinks";
 import { StarterKitsSection } from "./StarterKitsSection";
@@ -107,6 +109,7 @@ function structuredData(locale: Locale, description: string) {
         applicationCategory: "DeveloperApplication",
         operatingSystem: "Web",
         publisher: { "@id": `${SITE}/#org` },
+        creator: CREATOR_LD,
         offers: [
           { "@type": "Offer", name: "Free", price: "0", priceCurrency: "USD" },
           {
@@ -335,6 +338,8 @@ export function LandingView({ locale }: { locale: Locale }) {
 
       <footer className="border-t border-ink-600 px-4 lg:px-8 py-6 text-[12px] text-zinc-600 flex flex-wrap items-center gap-x-3 gap-y-2">
         <span>Prompter.Monster © {new Date().getFullYear()}</span>
+        <span aria-hidden>•</span>
+        <DeveloperCredit locale={locale} />
         <span aria-hidden>•</span>
         <Link href={L("/docs")} className="hover:text-zinc-300">
           {c.nav.guide}

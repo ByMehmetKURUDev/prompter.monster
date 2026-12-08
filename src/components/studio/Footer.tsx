@@ -2,6 +2,7 @@
 
 import { Globe } from "lucide-react";
 import Link from "next/link";
+import { DeveloperCredit } from "@/components/site/DeveloperCredit";
 import { LegalLinks } from "@/components/site/LegalLinks";
 import { useLocale } from "@/components/site/LocaleProvider";
 import { lhref } from "@/lib/i18n";
@@ -34,6 +35,8 @@ export function Footer({ version }: { version?: string }) {
           </Link>
         )}
         <span>Prompter.Monster © {new Date().getFullYear()}</span>
+        <span aria-hidden>•</span>
+        <DeveloperCredit locale={locale} />
       </span>
     </div>
   );

@@ -1,5 +1,6 @@
 import { ArrowRight, Clipboard, Command, Download, KeyRound, Puzzle, RefreshCw, ShieldCheck, Terminal } from "lucide-react";
 import Link from "next/link";
+import { CREATOR_LD } from "@/lib/credits";
 import { CHROME_EXTENSION, CHROME_EXTENSION_SITES, RAYCAST_EXTENSION } from "@/lib/extensions";
 import { lhref, type Locale } from "@/lib/i18n";
 import { PublicShell } from "./PublicShell";
@@ -216,6 +217,7 @@ export function ExtensionsView({ locale }: { locale: Locale }) {
         inLanguage: ["en", "tr"],
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         publisher: { "@type": "Organization", name: "Prompter.Monster", url: SITE_URL },
+        creator: CREATOR_LD,
       },
       {
         "@type": "SoftwareApplication",
@@ -227,6 +229,7 @@ export function ExtensionsView({ locale }: { locale: Locale }) {
         url: `${pageUrl}#raycast`,
         offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
         publisher: { "@type": "Organization", name: "Prompter.Monster", url: SITE_URL },
+        creator: CREATOR_LD,
       },
     ],
   };

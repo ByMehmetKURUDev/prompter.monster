@@ -9,7 +9,8 @@ import { ReportShare } from "@/components/share/ReportShare";
 import { EXPERTS, PROJECT_CATEGORIES } from "@/lib/data";
 import { loadCatalog } from "@/lib/catalog-server";
 import { bumpViews, getShared, ownerInfo } from "@/lib/share";
-import { SiteFooter } from "@/components/site/SiteFooter";
+import { DeveloperCredit } from "@/components/site/DeveloperCredit";
+import { LegalLinks } from "@/components/site/LegalLinks";
 import { ogImages, twitterImages, type Locale } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic";
@@ -176,7 +177,13 @@ export default async function SharedPromptPage({ params }: Props) {
         </div>
       </main>
 
-      <SiteFooter locale={locale} note={c.footer} />
+      <footer className="border-t border-ink-600 px-4 lg:px-8 py-4 text-[11px] text-zinc-600 flex flex-wrap gap-3">
+        <span>Prompter.Monster © {new Date().getFullYear()}</span>
+        <span aria-hidden>•</span>
+        <DeveloperCredit locale={locale} />
+        <LegalLinks />
+        <span className="ml-auto">{c.footer}</span>
+      </footer>
     </div>
   );
 }
