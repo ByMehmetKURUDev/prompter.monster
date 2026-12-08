@@ -1,4 +1,4 @@
-import { BookOpen, Crown, FolderOpen, KeyRound, Plug, Sparkles } from "lucide-react";
+import { BookOpen, Crown, FolderOpen, KeyRound, Plug, Puzzle, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AccountDanger } from "@/components/account/AccountDanger";
@@ -21,6 +21,7 @@ import { lhref, type Locale } from "@/lib/i18n";
 import type { MyTeam, MyTeamRules, TeamInvite, TeamLibraryItem, TeamMember } from "@/lib/team";
 import { createClient, supabaseConfigured } from "@/lib/supabase/server";
 import { LanguageSwitch } from "./LanguageSwitch";
+import { SiteFooter } from "./SiteFooter";
 
 const COPY = {
   tr: {
@@ -61,6 +62,7 @@ const COPY = {
     shortcuts: "Kısayollar",
     password: "Şifre değiştir",
     explore: "Keşfet galerisi",
+    extensions: "Eklentiler",
   },
   en: {
     library: "My projects",
@@ -100,6 +102,7 @@ const COPY = {
     shortcuts: "Shortcuts",
     password: "Change password",
     explore: "Explore gallery",
+    extensions: "Extensions",
   },
 } as const;
 
@@ -130,6 +133,7 @@ export async function LoginPageView({ locale, searchParams }: { locale: Locale; 
       <main className="flex-1 grid place-items-center px-4 py-12">
         <LoginForm next={next} initialError={searchParams.error} initialMessage={searchParams.msg} />
       </main>
+      <SiteFooter locale={locale} />
     </div>
   );
 }
@@ -165,6 +169,7 @@ export async function PasswordPageView({ locale }: { locale: Locale }) {
           </p>
         </div>
       </main>
+      <SiteFooter locale={locale} />
     </div>
   );
 }
@@ -233,6 +238,7 @@ export async function LibraryPageView({ locale }: { locale: Locale }) {
         <LibraryList initial={items} team={team} sharedIds={sharedIds} />
         {team?.active && team.ready && <TeamLibraryList teamName={team.name} items={teamItems} />}
       </main>
+      <SiteFooter locale={locale} />
     </div>
   );
 }
@@ -308,6 +314,7 @@ export async function ApiAccountView({ locale }: { locale: Locale }) {
 
         <ApiKeysPanel locale={locale} initial={(keys ?? []) as KeyItem[]} max={MAX_ACTIVE_KEYS} />
       </main>
+      <SiteFooter locale={locale} />
     </div>
   );
 }
@@ -475,11 +482,12 @@ export async function AccountPageView({ locale }: { locale: Locale }) {
 
         <section className="rounded-2xl bg-ink-800 border border-ink-600 p-5">
           <h2 className="text-[11px] tracking-widest text-zinc-500 font-semibold mb-3">{c.shortcuts.toUpperCase()}</h2>
-          <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-2">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
             {link(lhref("/library", locale), <FolderOpen className="w-4 h-4 text-zinc-400" aria-hidden />, c.library)}
             {link(lhref("/account/api", locale), <Plug className="w-4 h-4 text-zinc-400" aria-hidden />, c.apiTitle)}
             {link(lhref("/account/password", locale), <KeyRound className="w-4 h-4 text-zinc-400" aria-hidden />, c.password)}
             {link(lhref("/explore", locale), <Sparkles className="w-4 h-4 text-zinc-400" aria-hidden />, c.explore)}
+            {link(lhref("/extensions", locale), <Puzzle className="w-4 h-4 text-zinc-400" aria-hidden />, c.extensions)}
           </div>
         </section>
 
@@ -487,6 +495,7 @@ export async function AccountPageView({ locale }: { locale: Locale }) {
 
         <AccountDanger locale={locale} isAdmin={prof?.role === "admin"} />
       </main>
+      <SiteFooter locale={locale} />
     </div>
   );
 }

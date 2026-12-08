@@ -22,6 +22,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.21.1",
+    date: "2026-12-09",
+    title: "Alt bilgi her sayfada: hesap ve paylaşım sayfaları",
+    items: [
+      "Giriş, şifre, Projelerim, API ve Hesabım sayfalarında alt bilgi yoktu; paylaşım sayfasının (/p/…) alt bilgisinde yalnız yasal bağlantılar vardı. Hepsi artık sitenin alt bilgisini gösteriyor: build prompt'lar, Keşfet, Rehber, API ve MCP, Eklentiler, Yenilikler, yasal sayfalar, Studio. Alt bilgi tek bileşende (src/components/site/SiteFooter.tsx); PublicShell de onu kullanıyor. Ana sayfa ve Studio kendi alt bilgilerini koruyor.",
+      "Paylaşım sayfasındaki yasal bağlantılar artık sayfanın dilinde (İngilizce paylaşımlarda Türkçe çıkıyordu); \"Paylaşılan içerik, paylaşan kullanıcıya aittir\" notu alt bilginin son satırında.",
+      "Hesabım → Kısayollar'a Eklentiler eklendi.",
+    ],
+  },
+  {
     version: "4.21",
     date: "2026-11-20",
     title: "Eklentiler sayfası: Chrome ve Raycast eklentisini indir ve kur",
