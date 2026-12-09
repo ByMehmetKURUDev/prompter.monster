@@ -22,6 +22,16 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.21.3",
+    date: "2026-12-10",
+    title: "Geliştirici satırı: Organization JSON-LD'de creator; Studio ve site alt bilgisinde satır kırılması",
+    items: [
+      "Ana sayfanın Organization JSON-LD düğümüne de creator eklendi (site sahibinin isteği: SoftwareApplication ya da Organization). Not: schema.org'da creator'ın beklenen türleri arasında Organization yok; doğrulayıcılar bu alan için uyarı gösterebilir, arama motorları tanımadıkları alanı yok sayar.",
+      "Studio alt bilgisi: 640 px altında © satırı ve geliştirici satırı kendi içinde ikiye bölünüyordu. Artık geliştirici satırı sağa yaslı kendi satırında; ikisi de tek satır.",
+      "Site ve ana sayfa alt bilgisi: yasal bağlantılar ile \"Studio →\" tek grup; satıra sığmadıklarında birlikte alt satıra iniyorlar. Geliştirici satırı eklendikten sonra 1280 px'de ana sayfada, 1440 px'de diğer sayfalarda \"Studio →\" tek başına alt satırda kalıyordu. Tek satıra sığan genişliklerde ve mobilde görünüm aynı.",
+    ],
+  },
+  {
     version: "4.21.2",
     date: "2026-12-09",
     title: "Alt bilgide geliştirici satırı; SoftwareApplication JSON-LD'de creator; 4.21.1 geri alındı",

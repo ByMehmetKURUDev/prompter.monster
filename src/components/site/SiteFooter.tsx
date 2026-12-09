@@ -34,10 +34,13 @@ export function SiteFooter({ locale = "tr" }: { locale?: Locale }) {
         </Fragment>
       ))}
       <span aria-hidden>•</span>
-      <LegalLinks locale={locale} />
-      <Link href={lhref("/studio", locale)} className="ml-auto text-zinc-400 hover:text-white">
-        Studio →
-      </Link>
+      {/* One flex item: when the row runs out, the legal links move down together with "Studio →". */}
+      <span className="flex flex-auto flex-wrap items-center gap-x-3 gap-y-2">
+        <LegalLinks locale={locale} />
+        <Link href={lhref("/studio", locale)} className="ml-auto text-zinc-400 hover:text-white">
+          Studio →
+        </Link>
+      </span>
     </footer>
   );
 }

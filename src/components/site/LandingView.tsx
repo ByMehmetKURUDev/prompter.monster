@@ -98,7 +98,7 @@ function structuredData(locale: Locale, description: string) {
   return {
     "@context": "https://schema.org",
     "@graph": [
-      { "@type": "Organization", "@id": `${SITE}/#org`, name: "Prompter.Monster", alternateName: "Prompt.Monster", url: SITE, logo: `${SITE}/icon-512.png`, email: "hello@prompter.monster" },
+      { "@type": "Organization", "@id": `${SITE}/#org`, name: "Prompter.Monster", alternateName: "Prompt.Monster", url: SITE, logo: `${SITE}/icon-512.png`, email: "hello@prompter.monster", creator: CREATOR_LD },
       { "@type": "WebSite", "@id": `${SITE}/#website`, name: "Prompter.Monster", alternateName: "Prompt.Monster", url, inLanguage, publisher: { "@id": `${SITE}/#org` } },
       {
         "@type": "SoftwareApplication",
@@ -361,10 +361,13 @@ export function LandingView({ locale }: { locale: Locale }) {
           {c.nav.extensions}
         </Link>
         <span aria-hidden>•</span>
-        <LegalLinks locale={locale} />
-        <Link href={L("/studio")} className="ml-auto text-zinc-400 hover:text-white">
-          Studio →
-        </Link>
+        {/* One flex item: when the row runs out, the legal links move down together with "Studio →". */}
+        <span className="flex flex-auto flex-wrap items-center gap-x-3 gap-y-2">
+          <LegalLinks locale={locale} />
+          <Link href={L("/studio")} className="ml-auto text-zinc-400 hover:text-white">
+            Studio →
+          </Link>
+        </span>
       </footer>
     </div>
   );

@@ -24,7 +24,7 @@ export function Footer({ version }: { version?: string }) {
       <Link href={lhref("/extensions", locale)} className="hidden sm:inline hover:text-zinc-300">
         {t.extensions}
       </Link>
-      <span className="ml-auto flex items-center gap-2">
+      <span className="ml-auto flex flex-wrap items-center justify-end gap-x-2 gap-y-1">
         {version && (
           <Link
             href={lhref("/changelog", locale)}
@@ -34,9 +34,14 @@ export function Footer({ version }: { version?: string }) {
             v{version}
           </Link>
         )}
-        <span>Prompter.Monster © {new Date().getFullYear()}</span>
-        <span aria-hidden>•</span>
-        <DeveloperCredit locale={locale} />
+        <span className="whitespace-nowrap">Prompter.Monster © {new Date().getFullYear()}</span>
+        <span aria-hidden className="hidden sm:inline">
+          •
+        </span>
+        {/* Below sm the credit takes its own right-aligned row, so neither it nor the © line breaks mid-text. */}
+        <span className="basis-full text-right whitespace-nowrap sm:basis-auto">
+          <DeveloperCredit locale={locale} />
+        </span>
       </span>
     </div>
   );
