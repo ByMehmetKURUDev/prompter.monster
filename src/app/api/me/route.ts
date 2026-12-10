@@ -4,6 +4,7 @@ import type { MeResponse } from "@/lib/db";
 import { billingConfigured } from "@/lib/billing/lemonsqueezy";
 import { ATTR_CODE_COOKIE, ATTR_SOURCE_COOKIE, parseSourceCookie, sanitizeCode } from "@/lib/attribution";
 import { clientKey, peek } from "@/lib/ratelimit";
+import { engineOf } from "@/lib/prompt-engine-server";
 import { creditCosts } from "@/lib/settings";
 import { readServerSettings } from "@/lib/settings-server";
 import { adminConfigured, createAdminClient } from "@/lib/supabase/admin";
@@ -16,12 +17,14 @@ export async function GET(req: Request) {
   const billing = billingConfigured() ? "lemonsqueezy" : null;
   const s = await readServerSettings();
   const costs = creditCosts(s as unknown as Parameters<typeof creditCosts>[0]);
+  const engine = engineOf(s);
   const visitor = async (): Promise<MeResponse> => ({
     user: null,
     plan: null,
     usage: { used: await peek(clientKey(req)).catch(() => 0), limit: Number(s.anon_credits_per_day) },
     costs,
     billing,
+    engine,
   });
   if (!supabaseConfigured()) return NextResponse.json(await visitor(), { headers: { "Cache-Control": "no-store" } });
   try {
@@ -43,6 +46,7 @@ export async function GET(req: Request) {
         : { used: 0, limit: Number(s.free_credits_per_day) },
       costs,
       billing,
+      engine,
     };
     await backfillSignupSource(user.id, user.created_at);
     return NextResponse.json(res, { headers: { "Cache-Control": "no-store" } });

@@ -1,8 +1,9 @@
 import { ArrowRight, Check, Layers, Sparkles, Users, Zap } from "lucide-react";
 import Link from "next/link";
-import { EXPERTS, FORMATS, MEGA_CHAIN_STEPS } from "@/lib/data";
+import { DEFAULT_STATE, DEFAULT_STATE_EN, EXPERTS, FORMATS } from "@/lib/data";
 import { CREATOR_LD } from "@/lib/credits";
 import { lhref, type Locale } from "@/lib/i18n";
+import { chainSteps } from "@/lib/prompt";
 import { pagesByCategory } from "@/lib/seo";
 import { DEFAULT_PUBLIC } from "@/lib/settings";
 import { DeveloperCredit } from "./DeveloperCredit";
@@ -33,9 +34,9 @@ const COPY = {
     typesTitle: "Proje tipine göre başla",
     typesSub: "Her tip için önerilen uzmanlar, stack ve özellikler hazır. Tıkla, örnek prompt'u gör, Studio o ayarlarla açılsın.",
     expertsTitle: "18 uzman canavar",
-    expertsSub: "Her uzman kendi görev bloğunu, mimari notlarını ve başarı kriterlerini prompt'a ekler.",
-    chainTitle: `${MEGA_CHAIN_STEPS.length} adımda full-stack ürün`,
-    chainText: "Tek bir prompt değil; her adımı bir öncekinin çıktısını kullanan bir zincir. PRD'den lansman checklist'ine kadar. .cursorrules ve CLAUDE.md olarak indir, deponun köküne koy, kodlamaya başla.",
+    expertsSub: "Her uzman prompt'a kendi görevini, teslimatlarını ve \"bitti\" ölçütünü ekler.",
+    chainTitle: (n: number) => `${n} adımda full-stack ürün`,
+    chainText: "Tek bir prompt değil; her adımı bir öncekinin çıktısını kullanan bir zincir. PRD'den lansmana kadar. Projende olmayan adım (ör. AI ya da ödeme) zincire girmez. .cursorrules ve CLAUDE.md olarak indir, deponun köküne koy, kodlamaya başla.",
     chainCta: "Zinciri üret",
     priceTitle: "Basit fiyat",
     priceSub: "Ücretsiz başla; ciddiye alınca Pro'ya geç. Yıllıkta 2 ay bedava.",
@@ -66,9 +67,9 @@ const COPY = {
     typesTitle: "Start from a project type",
     typesSub: "Recommended experts, stack and features are ready for every type. Click, see a sample prompt, and the Studio opens with those settings.",
     expertsTitle: "18 expert monsters",
-    expertsSub: "Each expert adds its own task block, architecture notes and success criteria to the prompt.",
-    chainTitle: `A full-stack product in ${MEGA_CHAIN_STEPS.length} steps`,
-    chainText: "Not a single prompt — a chain where each step builds on the previous one, from PRD to launch checklist. Download it as .cursorrules or CLAUDE.md, drop it in your repo root and start coding.",
+    expertsSub: "Each expert adds its own task, deliverables and done-test to the prompt.",
+    chainTitle: (n: number) => `A full-stack product in ${n} steps`,
+    chainText: "Not a single prompt — a chain where each step builds on the previous one, from PRD to launch. A step your project doesn't have (AI or payments, say) is left out. Download it as .cursorrules or CLAUDE.md, drop it in your repo root and start coding.",
     chainCta: "Generate the chain",
     priceTitle: "Simple pricing",
     priceSub: "Start free; go Pro when you get serious. Yearly = 2 months free.",
@@ -128,6 +129,8 @@ function structuredData(locale: Locale, description: string) {
 export function LandingView({ locale }: { locale: Locale }) {
   const c = COPY[locale];
   const L = (p: string) => lhref(p, locale);
+  // The demo project's own roadmap, so the title and the list can never disagree.
+  const chain = chainSteps(locale === "en" ? DEFAULT_STATE_EN : DEFAULT_STATE);
   return (
     <div className="min-h-screen bg-ink-950 text-zinc-100">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData(locale, c.sub)) }} />
@@ -272,14 +275,14 @@ export function LandingView({ locale }: { locale: Locale }) {
             <span className="inline-flex items-center gap-1.5 text-[11px] font-bold tracking-widest text-lime">
               <Zap className="w-3.5 h-3.5" /> MEGA CHAIN
             </span>
-            <h3 className="mt-3 text-2xl font-bold tracking-tight">{c.chainTitle}</h3>
+            <h3 className="mt-3 text-2xl font-bold tracking-tight">{c.chainTitle(chain.length)}</h3>
             <p className="mt-3 text-[13px] text-zinc-400 leading-relaxed">{c.chainText}</p>
             <Link href={L("/studio")} className="mt-6 inline-flex h-10 px-4 rounded-lg bg-white text-black text-[13px] font-bold items-center gap-1.5">
               {c.chainCta} <ArrowRight className="w-4 h-4" aria-hidden />
             </Link>
           </div>
           <ol className="space-y-2">
-            {MEGA_CHAIN_STEPS.map((st, i) => (
+            {chain.map((st, i) => (
               <li key={st} className="flex items-center gap-3 rounded-xl bg-ink-950 border border-ink-600 px-3 py-2.5">
                 <span className="w-7 h-7 rounded-full bg-ink-800 border border-ink-400 grid place-items-center text-[11px] font-bold shrink-0">{i + 1}</span>
                 <span className="text-[13px]">{st}</span>

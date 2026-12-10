@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     siteName: "Prompter.Monster",
     locale: "en_US",
     title: "Prompter.Monster — From idea to master build prompt",
-    description: "18 expert monsters, an 8-step Mega Chain, 5 output formats. Turn your idea into a build prompt for AI coding tools.",
+    description: "18 expert monsters, a Mega Chain of up to 8 steps, 5 output formats. Turn your idea into a build prompt for AI coding tools.",
     url: "https://prompter.monster/en",
     images: ogImages("en"),
   },

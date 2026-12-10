@@ -1,7 +1,8 @@
 /**
  * Content for /docs (human guide) and /llms.txt (machine guide). Single source so both stay in sync.
  */
-import { EXPERTS, FORMATS, MEGA_CHAIN_STEPS, PROJECT_CATEGORIES } from "./data";
+import { DEFAULT_STATE, DEFAULT_STATE_EN, EXPERTS, FORMATS, PROJECT_CATEGORIES } from "./data";
+import { chainSteps } from "./prompt";
 import { TYPE_PAGES } from "./seo-types";
 
 export const SITE = process.env.NEXT_PUBLIC_SITE_URL || "https://prompter.monster";
@@ -27,7 +28,7 @@ export const FIELD_GUIDE: FieldGuide[] = [
   {
     field: "Tek cümlelik pitch",
     step: 1,
-    what: "Ürünü bir cümlede anlatan söz; her uzman promptunun 'Hedef' satırı olur.",
+    what: "Ürünü bir cümlede anlatan söz; prompt'un başlığının hemen altında yer alır.",
     how: "[Kim] için [ne] yapan, [neden farklı] kalıbını kullan. 12–20 kelime. Sayı ve karşılaştırma varsa güçlenir.",
     good: "Küçük ev sahipleri için kira tahsilatını ve sözleşme takibini WhatsApp üzerinden otomatikleştiren asistan",
     bad: "Kira uygulaması",
@@ -51,7 +52,7 @@ export const FIELD_GUIDE: FieldGuide[] = [
   {
     field: "Rakipler",
     step: 1,
-    what: "Konumlandırma ve 'ASLA YAPMA' kısıtları için referans.",
+    what: "Konumlandırma için referans; prompt'un proje bölümüne yazılır.",
     how: "3 isim yeter. Doğrudan rakip yoksa 'bugünkü çözüm' yaz (Excel, WhatsApp grubu, muhasebeci).",
     good: "Excel + WhatsApp, Emlakjet Yönetim, Kiracım.app",
     bad: "Yok / bilmiyorum",
@@ -75,15 +76,15 @@ export const FIELD_GUIDE: FieldGuide[] = [
   {
     field: "Teknoloji yığını",
     step: 2,
-    what: "7 katman: frontend, backend, veritabanı, auth, AI, realtime/infra, arama.",
-    how: "Proje tipine göre öneri hazır gelir ('AI öner' de var). Bildiğin yığında kal; AI aracının en iyi bildiği yığın Next.js + Postgres/Supabase'dir. Her katmanda 1 seçim yeter.",
+    what: "7 katman: frontend, backend, veritabanı, auth, AI, realtime/infra, arama. Her seçim prompt'un 'Teknoloji kararları' bölümüne, ne anlama geldiğiyle birlikte yazılır.",
+    how: "Proje tipini seçince önerilen stack, özellikler ve uzmanlar birlikte yüklenir ('AI öner' de var). Bildiğin yığında kal; AI aracının en iyi bildiği yığın Next.js + Postgres/Supabase'dir. Her katmanda 1 seçim yeter.",
     good: "Next.js 16 • Hono + CF Workers • Supabase • Supabase Auth • Claude • Resend",
     bad: "Her katmanda 3 seçenek (araç kararsız kalır)",
   },
   {
     field: "Özellikler",
     step: 3,
-    what: "Her özellik prompt'ta 'Spec + API + UI + Test' satırı olur; Mega Chain 5. adım bunları sırayla yapar.",
+    what: "Her özellik prompt'a kabul kriteriyle birlikte yazılır; yol haritasının 'Çekirdek özellikler' adımı bunları sırayla kurar.",
     how: "İlk sürüm için 5–12 özellik. Auth + çekirdek akış + faturalandırma üçlüsü yeterlidir; 'Realtime', 'AI Copilot' gibi ağırları 2. sürüme bırak.",
     good: "Email/Pass + Magic Link, Dashboard, Advanced CRUD, Notifications Center, Billing & Subscriptions",
     bad: "30 özelliğin tamamı",
@@ -91,7 +92,7 @@ export const FIELD_GUIDE: FieldGuide[] = [
   {
     field: "Ödeme sağlayıcı ve uyum",
     step: 3,
-    what: "Ödeme akışı ve compliance kısıtları (KVKK/GDPR, 3D Secure, e-Fatura…) prompt'a girer.",
+    what: "Ödeme akışı ve uyumluluk gerekleri (KVKK/GDPR, 3D Secure, e-Fatura…) prompt'un kurallar bölümüne girer.",
     how: "Türkiye'ye satıyorsan Iyzico/PayTR + 3D Secure; globalse Stripe ya da Lemon Squeezy (vergi derdi yok). KVKK/GDPR'ı her zaman seç.",
     good: "Iyzico + Stripe • KVKK/GDPR • 3D Secure",
     bad: "8 sağlayıcının hepsi",
@@ -99,7 +100,7 @@ export const FIELD_GUIDE: FieldGuide[] = [
   {
     field: "Uzmanlar",
     step: 4,
-    what: "Her uzman kendi görev bloğunu, kısıtlarını ve başarı kriterlerini yazar.",
+    what: "Her uzman prompt'a kısa bir brif ekler: görevi, teslim edecekleri ve 'bitti sayılır' ölçütü.",
     how: "3–5 uzman ideal (Free'de 3, Pro'da 12). Çekirdek: CTO + PM + Design. Ürün tipine göre ekle: AI ürünüyse AI Engineer, fintech ise Security, pazaryeriyse Monetization, içerik ürünüyse SEO/AEO.",
     good: "CTO, PM, Design, Security, Monetization (fintech için)",
     bad: "Yalnız CTO (PRD ve tasarım kararları eksik kalır)",
@@ -115,10 +116,10 @@ export const FIELD_GUIDE: FieldGuide[] = [
 ];
 
 export const TOOL_GUIDE: { tool: string; format: string; how: string[] }[] = [
-  { tool: "Claude Code", format: "Claude XML (+ CLAUDE.md indir)", how: ["CLAUDE.md dosyasını deponun köküne koy.", "Mega Chain'i tek seferde değil adım adım ver: 'Adım 1: PRD' … 'Adım 8: Lansman'.", "Her adımın çıktısını onayladıktan sonra bir sonrakine geç; hataları aynı oturumda düzelttir."] },
-  { tool: "Cursor / Windsurf", format: "Cursor Rules (.cursorrules indir)", how: [".cursorrules dosyasını proje köküne koy; Composer'da 'Adım 3: DB Schema & API Contract' diye başlat.", "Uzman bloklarını ayrı sohbetlerde kullan: önce CTO (mimari), sonra PM (PRD), sonra Design."] },
-  { tool: "v0 / Lovable / Bolt", format: "v0 ya da Lovable/Bolt", how: ["Tek prompt kutusuna yapıştır; ilk turda yalnız Design + PM bloklarını ver, mimariyi ikinci turda ekle.", "Ekran başına iterasyon yap: 'Dashboard ekranını Step 2'deki design system'e göre yeniden yaz'."] },
-  { tool: "ChatGPT / Gemini", format: "ChatGPT Markdown", how: ["Yeni sohbet + prompt; 'Önce PRD'yi yaz, onaylayınca şemaya geç' de.", "Kod üretimi için ChatGPT'nin Canvas / Gemini'nin Code modunu aç."] },
+  { tool: "Claude Code", format: "Claude XML (+ CLAUDE.md indir)", how: ["CLAUDE.md dosyasını deponun köküne koy.", "Master prompt'u tek seferde yapıştır: araç yol haritasının ilk adımını yapar, özetler ve onayını bekler.", "Her adımın çıktısını kontrol et, düzeltmeni yaz, sonra 'devam' de; hataları aynı oturumda düzelttir."] },
+  { tool: "Cursor / Windsurf", format: "Cursor Rules (.cursorrules indir)", how: [".cursorrules dosyasını proje köküne koy; Composer'da 'Yapım sırasının 1. adımını yap' diye başlat.", "Tek uzman promptlarını ayrı sohbetlerde kullanabilirsin: önce PM (PRD), sonra Design, sonra CTO (mimari)."] },
+  { tool: "v0 / Lovable / Bolt", format: "v0 ya da Lovable/Bolt", how: ["Tek prompt kutusuna yapıştır: prompt planın tamamını içerir ama araca yalnız 1. turu yaptırır.", "İlk tur bitince 'Tur 2'yi uygula' de; her turda tek bir parça eklenir (veri, giriş ve ödeme, özellikler…).", "Ekran başına iterasyon yap: 'Dashboard ekranını tasarım çıtalarına göre yeniden yaz'."] },
+  { tool: "ChatGPT / Gemini", format: "ChatGPT Markdown", how: ["Yeni sohbete prompt'u yapıştır; yol haritasının ilk adımını yazar ve onayını bekler.", "Kod üretimi için ChatGPT'nin Canvas / Gemini'nin Code modunu aç."] },
 ];
 
 export const AGENT_GUIDE = {
@@ -127,7 +128,8 @@ export const AGENT_GUIDE = {
   shareApi: `${SITE}/api/share/<slug>`,
   formats: [...FORMATS],
   experts: EXPERTS.map((e) => ({ id: e.id, role: e.role, spec: e.spec })),
-  chain: [...MEGA_CHAIN_STEPS],
+  /** The roadmap of a standard product (sign-in, payments and AI): all 8 steps. A project without one of them gets fewer. */
+  chain: chainSteps(DEFAULT_STATE),
 };
 
 /** Plain-text guide for AI agents (llms.txt). */
@@ -135,11 +137,11 @@ export function llmsTxt(): string {
   const lines: string[] = [];
   lines.push("# Prompter.Monster");
   lines.push("");
-  lines.push("> Prompter.Monster turns a product idea into a production-grade \"master build prompt\" for AI coding tools (Claude Code, Cursor, v0, Lovable, Bolt, ChatGPT). Eighteen expert personas (CTO, PM, Design Director, AI Engineer, AI Agent Architect, Automation Engineer, Security, Monetization, SEO/AEO, DevOps, QA, Data, Growth, Copy, Motion & 3D, Performance Marketing, Launch & Community, Mobile & ASO) each write their block; an 8-step Mega Chain sequences the build. Interface: Turkish and English (/en); outputs in TR or EN.");
+  lines.push("> Prompter.Monster turns a product idea into a production-grade \"master build prompt\" for AI coding tools (Claude Code, Cursor, v0, Lovable, Bolt, ChatGPT). Eighteen expert personas (CTO, PM, Design Director, AI Engineer, AI Agent Architect, Automation Engineer, Security, Monetization, SEO/AEO, DevOps, QA, Data, Growth, Copy, Motion & 3D, Performance Marketing, Launch & Community, Mobile & ASO) each add a brief (task, deliverables, done-test); a Mega Chain of up to 8 steps sequences the build (a step the project doesn't have, such as AI or payments, is left out). Interface: Turkish and English (/en); outputs in TR or EN.");
   lines.push("");
   lines.push("## How the Studio works (4 steps)");
   lines.push("1. Idea & vision: name, one-line pitch, description (100–200 words), audience (role, pain, budget), competitors, USP, monetization.");
-  lines.push("2. Stack: 7 layers (frontend, backend, database, auth, AI, realtime/infra, search) — a suggestion per project type is pre-filled.");
+  lines.push("2. Stack: 7 layers (frontend, backend, database, auth, AI, realtime/infra, search) — picking a project type loads its recommended stack, features and experts.");
   lines.push("3. Features & payments: 5–12 features for v1, payment providers (Stripe, Lemon Squeezy, Paddle, Iyzico, PayTR…), compliance (KVKK/GDPR, SOC2, 3D Secure, e-Fatura, PCI).");
   lines.push("4. Experts & generate: pick 3–5 experts (Free: 3, Pro: 12), output format, language → copy / download / share.");
   lines.push("");
@@ -149,8 +151,8 @@ export function llmsTxt(): string {
   lines.push("## Output formats → tools");
   for (const t of TOOL_GUIDE) lines.push(`- ${t.tool}: ${t.format}. ${t.how.join(" ")}`);
   lines.push("");
-  lines.push("## Mega Chain steps");
-  MEGA_CHAIN_STEPS.forEach((s, i) => lines.push(`${i + 1}. ${s}`));
+  lines.push("## Mega Chain steps (a standard product with sign-in, payments and AI; a step that doesn't apply is left out and the titles follow the kind of project)");
+  chainSteps(DEFAULT_STATE_EN).forEach((s, i) => lines.push(`${i + 1}. ${s}`));
   lines.push("");
   lines.push("## Experts");
   for (const e of EXPERTS) lines.push(`- ${e.id}: ${e.role} — ${e.spec}`);

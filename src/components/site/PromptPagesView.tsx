@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 import { ArrowRight, Check, ChevronRight, Layers, ShieldCheck, Sparkles, Users, Wallet, Zap } from "lucide-react";
 import { ALL_PROJECT_TYPES, EXPERTS, FORMATS, MEGA_CHAIN_STEPS } from "@/lib/data";
 import { lhref, type Locale } from "@/lib/i18n";
-import { SITE, categoryOf, expertsFor, pagesByCategory, paymentsFor, promptExcerpt, relatedPages, stackFor } from "@/lib/seo";
+import { chainSteps } from "@/lib/prompt";
+import { SITE, categoryOf, expertsFor, pagesByCategory, paymentsFor, promptExcerpt, relatedPages, sampleStateFor, stackFor } from "@/lib/seo";
 import { typePageBySlug, typePages } from "@/lib/seo-types";
 import { PublicShell } from "./PublicShell";
 
@@ -18,8 +19,8 @@ const HUB = {
     counts: (e: number, f: number) => `${e} uzman • ${f} özellik`,
     view: "Prompt'u incele",
     ctaTitle: "Listede olmayan bir fikrin mi var?",
-    ctaText: (n: number) => `Studio boş projeyle de çalışır: tipini seç ya da seçme, ${n} adımlı Mega Chain her fikri full-stack bir build planına çevirir.`,
-    ctaBlank: "Boş projeyle başla",
+    ctaText: (n: number) => `Studio'da en yakın tipi seç ve fikrini yaz; en fazla ${n} adımlı Mega Chain her fikri adım adım bir build planına çevirir.`,
+    ctaBlank: "Yeni projeyle başla",
     ctaPlans: "Planları gör",
   },
   en: {
@@ -32,8 +33,8 @@ const HUB = {
     counts: (e: number, f: number) => `${e} experts • ${f} features`,
     view: "See the prompt",
     ctaTitle: "Got an idea that isn't on the list?",
-    ctaText: (n: number) => `The Studio works with a blank project too: pick a type or don't — the ${n}-step Mega Chain turns any idea into a full-stack build plan.`,
-    ctaBlank: "Start a blank project",
+    ctaText: (n: number) => `Pick the closest type in the Studio and describe your idea — the Mega Chain (up to ${n} steps) turns any idea into a step-by-step build plan.`,
+    ctaBlank: "Start a new project",
     ctaPlans: "See plans",
   },
 } as const;
@@ -146,20 +147,20 @@ const TYPE = {
       "Formatı seç, üret, kopyala; Claude Code / Cursor / v0'a yapıştır.",
     ],
     expertsTitle: "Bu prompt'u yazan uzmanlar",
-    expertsText: (name: string) => `Her uzman kendi görev bloğunu, kısıtlarını ve başarı kriterlerini prompt'a ekler. ${name} için varsayılan seçim:`,
+    expertsText: (name: string) => `Her uzman prompt'a kendi görevini, teslimatlarını ve "bitti" ölçütünü ekler. ${name} için varsayılan seçim:`,
     stackTitle: "Önerilen stack",
     stackText: "Studio'nun 2. adımında hazır gelir; 7 katmandan istediğini değiştir.",
     payTitle: "Ödeme & gelir modeli",
     compliance: "Uyum",
     featuresTitle: "Prompt'a giren özellikler",
-    featuresText: 'Her özellik prompt\'ta "Spec + API + UI + Test" satırı olarak yer alır.',
+    featuresText: "Her özellik prompt'a ölçülebilir bir kabul kriteriyle girer.",
     sampleTitle: "Örnek prompt (kısaltılmış)",
-    sampleText: (pitch: string, e: number, s: number) => [`Örnek fikir: `, `"${pitch}"`, `. Aşağıda master prompt'un başlığı ve ilk uzmanın bloğu var; Studio tam metni ${e} uzman × ${s} adım olarak üretir.`],
+    sampleText: (pitch: string, e: number, s: number) => [`Örnek fikir: `, `"${pitch}"`, `. Aşağıda bu fikir için üretilen master prompt'un başı var; tam metinde ${e} uzman brifi ve ${s} adımlı yol haritası bulunur.`],
     lang: "TR",
-    truncated: "Devamı Studio'da: tüm uzman blokları, özellik matrisi ve Mega Chain.",
+    truncated: "Devamı Studio'da: kabul kriterleri, uzman brifleri ve yol haritası.",
     full: "Tam metin Studio'da üretilir.",
     fullCta: "Tam prompt'u üret",
-    chainTitle: (n: number, name: string) => `Mega Chain: ${n} adımda full-stack ${name}`,
+    chainTitle: (n: number, name: string) => `Mega Chain: ${n} adımda ${name}`,
     faqTitle: "Sık sorulanlar",
     relatedTitle: "Benzer proje tipleri",
     allTypes: "Tüm proje tipleri",
@@ -197,20 +198,20 @@ const TYPE = {
       "Pick a format, generate, copy and paste into Claude Code / Cursor / v0.",
     ],
     expertsTitle: "The experts who write this prompt",
-    expertsText: (name: string) => `Each expert adds its own task block, constraints and success criteria to the prompt. Default selection for ${name}:`,
+    expertsText: (name: string) => `Each expert adds its own task, deliverables and done-test to the prompt. Default selection for ${name}:`,
     stackTitle: "Recommended stack",
     stackText: "Preloaded in step 2 of the Studio; change any of the 7 layers.",
     payTitle: "Payments & revenue model",
     compliance: "Compliance",
     featuresTitle: "Features in the prompt",
-    featuresText: 'Every feature appears in the prompt as a "Spec + API + UI + Tests" line.',
+    featuresText: "Every feature goes into the prompt with a measurable acceptance criterion.",
     sampleTitle: "Sample prompt (shortened)",
-    sampleText: (pitch: string, e: number, s: number) => [`Sample idea: `, `"${pitch}"`, `. Below are the master prompt's header and the first expert's block; the Studio generates the full text as ${e} experts × ${s} steps.`],
+    sampleText: (pitch: string, e: number, s: number) => [`Sample idea: `, `"${pitch}"`, `. Below is the beginning of the master prompt generated for it; the full text has ${e} expert briefs and a ${s}-step roadmap.`],
     lang: "EN",
-    truncated: "The rest is in the Studio: every expert block, the feature matrix and the Mega Chain.",
+    truncated: "The rest is in the Studio: acceptance criteria, expert briefs and the roadmap.",
     full: "The full text is generated in the Studio.",
     fullCta: "Generate the full prompt",
-    chainTitle: (n: number, name: string) => `Mega Chain: a full-stack ${name} in ${n} steps`,
+    chainTitle: (n: number, name: string) => `Mega Chain: your ${name} in ${n} steps`,
     faqTitle: "FAQ",
     relatedTitle: "Similar project types",
     allTypes: "All project types",
@@ -254,7 +255,9 @@ export function TypePageView({ slug, locale }: { slug: string; locale: Locale })
   const base = locale === "en" ? `${SITE}/en` : SITE;
   const url = `${base}/prompt/${page.slug}`;
   const studioHref = L(`/studio?type=${encodeURIComponent(page.id)}`);
-  const [before, quote, after] = t.sampleText(page.samplePitch, experts.length, MEGA_CHAIN_STEPS.length);
+  // The build chain of this type: its own roadmap (steps that don't apply to the type are not listed).
+  const steps = chainSteps(sampleStateFor(page, locale));
+  const [before, quote, after] = t.sampleText(page.samplePitch, experts.length, steps.length);
 
   const jsonLd = [
     {
@@ -308,7 +311,7 @@ export function TypePageView({ slug, locale }: { slug: string; locale: Locale })
           )}
           <span className="px-2.5 h-7 inline-flex items-center rounded-full bg-ink-800 border border-ink-600">{t.experts(experts.length)}</span>
           <span className="px-2.5 h-7 inline-flex items-center rounded-full bg-ink-800 border border-ink-600">{t.features(page.features.length)}</span>
-          <span className="px-2.5 h-7 inline-flex items-center rounded-full bg-ink-800 border border-ink-600">{t.chainPill(MEGA_CHAIN_STEPS.length)}</span>
+          <span className="px-2.5 h-7 inline-flex items-center rounded-full bg-ink-800 border border-ink-600">{t.chainPill(steps.length)}</span>
         </div>
 
         <h1 className="mt-4 text-3xl md:text-5xl font-black tracking-tight leading-[1.05]">{page.title}</h1>
@@ -462,10 +465,10 @@ export function TypePageView({ slug, locale }: { slug: string; locale: Locale })
 
           <div className="mt-6 rounded-2xl bg-ink-800 border border-ink-600 p-5">
             <h3 className="text-[13px] font-bold tracking-tight flex items-center gap-2">
-              <Zap className="w-4 h-4 text-violet-400" aria-hidden /> {t.chainTitle(MEGA_CHAIN_STEPS.length, page.name)}
+              <Zap className="w-4 h-4 text-violet-400" aria-hidden /> {t.chainTitle(steps.length, page.name)}
             </h3>
             <ol className="mt-3 grid sm:grid-cols-2 gap-x-6 gap-y-1.5 text-[12px] text-zinc-400">
-              {MEGA_CHAIN_STEPS.map((st, i) => (
+              {steps.map((st, i) => (
                 <li key={st} className="flex gap-2">
                   <span className="font-mono text-zinc-600 w-4 shrink-0">{i + 1}.</span> {st}
                 </li>

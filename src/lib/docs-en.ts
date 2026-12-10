@@ -4,7 +4,9 @@
  * from that page). Turkey-specific examples (Iyzico, ₺, WhatsApp, local brands) are swapped for global equivalents
  * that teach the same point.
  */
+import { DEFAULT_STATE_EN } from "./data";
 import { AGENT_GUIDE, type FieldGuide } from "./docs";
+import { chainSteps } from "./prompt";
 
 export const FIELD_GUIDE_EN: FieldGuide[] = [
   {
@@ -66,15 +68,15 @@ export const FIELD_GUIDE_EN: FieldGuide[] = [
   {
     field: "Tech stack",
     step: 2,
-    what: "7 layers: frontend, backend, database, auth, AI, realtime/infra, search.",
-    how: "A suggestion for your project type comes pre-filled (or let AI suggest one). Stick to a stack you know; the stack AI coding tools know best is Next.js + Postgres/Supabase. One pick per layer is enough.",
+    what: "7 layers: frontend, backend, database, auth, AI, realtime/infra, search. Every pick goes into the prompt's 'Technology decisions' section together with what it implies.",
+    how: "Picking a project type loads its recommended stack, features and experts together (or let AI suggest a stack). Stick to a stack you know; the stack AI coding tools know best is Next.js + Postgres/Supabase. One pick per layer is enough.",
     good: "Next.js 16 • Hono + CF Workers • Supabase • Supabase Auth • Claude • Resend",
     bad: "3 picks in every layer (the tool can't decide which to use)",
   },
   {
     field: "Features",
     step: 3,
-    what: "Each feature becomes a 'Spec + API + UI + Tests' line in the prompt; step 5 of the Mega Chain builds them in order.",
+    what: "Each feature goes into the prompt with its acceptance criterion; the 'Core features' step of the roadmap builds them in order.",
     how: "5–12 features for v1. Auth + your core flow + billing is enough; save heavyweights like 'Realtime' and 'AI Copilot' for v2.",
     good: "Email/Pass + Magic Link, Dashboard, Advanced CRUD, Notifications Center, Billing & Subscriptions",
     bad: "All 30 features",
@@ -82,7 +84,7 @@ export const FIELD_GUIDE_EN: FieldGuide[] = [
   {
     field: "Payment provider & compliance",
     step: 3,
-    what: "Your payment flow and compliance constraints (KVKK/GDPR, 3D Secure, PCI DSS…) go into the prompt.",
+    what: "Your payment flow and compliance requirements (KVKK/GDPR, 3D Secure, PCI DSS…) go into the prompt's rules section.",
     how: "Selling globally? Stripe, or Lemon Squeezy as merchant of record (no sales tax or VAT headaches). Selling in Turkey? Iyzico/PayTR + 3D Secure. Always select KVKK/GDPR.",
     good: "Stripe + PayPal • KVKK/GDPR • 3D Secure",
     bad: "All 8 providers",
@@ -90,7 +92,7 @@ export const FIELD_GUIDE_EN: FieldGuide[] = [
   {
     field: "Experts",
     step: 4,
-    what: "Each expert writes their own task block, constraints and success criteria.",
+    what: "Each expert adds a short brief to the prompt: their task, what they deliver and when it counts as done.",
     how: "3–5 experts is the sweet spot (3 on Free, all 18 on Pro). Core: CTO + PM + Design. Then add by product type: AI Engineer for an AI product, Security for fintech, Monetization for a marketplace, SEO/AEO for a content product.",
     good: "CTO, PM, Design, Security, Monetization (for fintech)",
     bad: "CTO only (PRD and design decisions end up missing)",
@@ -111,31 +113,32 @@ export const TOOL_GUIDE_EN: { tool: string; format: string; how: string[] }[] = 
     format: "Claude XML (+ download CLAUDE.md)",
     how: [
       "Put CLAUDE.md in the root of your repo.",
-      "Feed the Mega Chain one step at a time, not all at once: 'Step 1: PRD' … 'Step 8: Launch'.",
-      "Approve each step's output before moving on to the next, and have it fix mistakes in the same session.",
+      "Paste the master prompt in one go: the tool carries out the first step of the roadmap, summarizes it and waits for your approval.",
+      "Check each step's output, write your corrections, then say 'continue'; have it fix mistakes in the same session.",
     ],
   },
   {
     tool: "Cursor / Windsurf",
     format: "Cursor Rules (download .cursorrules)",
     how: [
-      "Put .cursorrules in the project root, then kick off in Composer with 'Step 3: DB Schema & API Contract'.",
-      "Use the expert blocks in separate chats: CTO (architecture) first, then PM (PRD), then Design.",
+      "Put .cursorrules in the project root, then kick off in Composer with 'Do step 1 of the build order'.",
+      "You can use the single-expert prompts in separate chats: PM (PRD) first, then Design, then CTO (architecture).",
     ],
   },
   {
     tool: "v0 / Lovable / Bolt",
     format: "v0 or Lovable/Bolt",
     how: [
-      "Paste it into the single prompt box. In round one, give only the Design + PM blocks; add the architecture in round two.",
-      "Iterate screen by screen: 'Rewrite the Dashboard screen using the design system from Step 2.'",
+      "Paste it into the single prompt box: the prompt contains the whole plan but has the tool apply Turn 1 only.",
+      "When the first turn is done, say 'apply Turn 2'; every turn adds one piece (data, sign-in and payments, features…).",
+      "Iterate screen by screen: 'Rewrite the Dashboard screen to meet the design quality bars.'",
     ],
   },
   {
     tool: "ChatGPT / Gemini",
     format: "ChatGPT Markdown",
     how: [
-      "Start a new chat, paste the prompt and say: 'Write the PRD first; move on to the schema once I approve it.'",
+      "Start a new chat and paste the prompt; it writes the first step of the roadmap and waits for your approval.",
       "For code generation, turn on ChatGPT's Canvas or Gemini's Code mode.",
     ],
   },
@@ -157,7 +160,7 @@ export const AGENT_GUIDE_EN: typeof AGENT_GUIDE = {
   shareApi: AGENT_GUIDE.shareApi,
   formats: AGENT_GUIDE.formats,
   experts: AGENT_GUIDE.experts,
-  chain: AGENT_GUIDE.chain,
+  chain: chainSteps(DEFAULT_STATE_EN),
 };
 
 /** Every language-specific string on the /docs page. */
@@ -228,7 +231,7 @@ export const DOCS_UI_TR: DocsUi = {
   toolsIntro: "Format aracın dilidir; yanlış format çalışır ama daha kötü sonuç verir.",
   chainTitle: "Mega Chain'i adım adım vermek",
   chainIntro:
-    "Mega Chain 8 adımdır ve her adım bir öncekinin çıktısını kullanır. Tamamını tek mesajda vermek yerine \"Adım 1\" deyip PRD'yi onayla, sonra \"Adım 2\" de. Böylece araç her adımda senin düzeltmelerini taşır ve context şişmez.",
+    "Mega Chain en fazla 8 adımdır ve her adım bir öncekinin çıktısını kullanır; projende olmayan adım (ör. AI ya da ödeme) zincire girmez. Master prompt araca her adımdan sonra durup onayını beklemesini söyler: çıktıyı kontrol et, düzeltmeni yaz, sonra \"devam\" de. Böylece araç her adımda senin düzeltmelerini taşır ve context şişmez. Aşağıdaki liste giriş, ödeme ve AI içeren standart bir ürünün adımlarıdır.",
   agentsTitle: "AI ajanları ve otomasyon",
   agentsIntro:
     "Prompter.Monster'ı bir ajan (Claude Code, Cursor, OpenClaw, n8n…) içinden kullanmak için bugün şu kapılar açık.",
@@ -265,7 +268,7 @@ export const DOCS_UI_EN: DocsUi = {
   toolsIntro: "The format is the tool's native language. The wrong one still works, it just gives worse results.",
   chainTitle: "Running the Mega Chain step by step",
   chainIntro:
-    "The Mega Chain has 8 steps, and each one builds on the previous step's output. Instead of sending it all in one message, say \"Step 1\" and approve the PRD, then say \"Step 2\". That way the tool carries your corrections into every step and the context doesn't bloat.",
+    "The Mega Chain has up to 8 steps, and each one builds on the previous step's output; a step your project doesn't have (AI or payments, say) is left out. The master prompt tells the tool to stop after every step and wait for your approval: check the output, write your corrections, then say \"continue\". That way the tool carries your corrections into every step and the context doesn't bloat. The list below is the roadmap of a standard product with sign-in, payments and AI.",
   agentsTitle: "AI agents & automation",
   agentsIntro:
     "Want to use Prompter.Monster from inside an agent (Claude Code, Cursor, OpenClaw, n8n…)? These entry points work today.",

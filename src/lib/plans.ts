@@ -8,7 +8,7 @@ export interface PlanLimits {
   experts: number;
   /** Output formats available in Step 4. */
   formats: OutputFormat[];
-  /** 8-step Mega Chain view + one-shot master prompt. */
+  /** Mega Chain view (the project's roadmap, up to 8 steps) + one-shot master prompt. */
   megaChain: boolean;
   /** "Export to Builders" (Cursor/Windsurf/v0/Lovable/Bolt) and .cursorrules / CLAUDE.md downloads. */
   builders: boolean;

@@ -10,6 +10,7 @@ import { useT } from "./useT";
 export function Step1Idea({
   s,
   patch,
+  onProjectType,
   toggle,
   onEnhance,
   enhancing,
@@ -18,6 +19,8 @@ export function Step1Idea({
 }: {
   s: StudioState;
   patch: (p: Partial<StudioState>) => void;
+  /** Picking a type loads its recommended stack, features and experts (handled by the Studio, with undo). */
+  onProjectType: (id: string) => void;
   toggle: (key: "monetization", v: string) => void;
   onEnhance: () => void;
   enhancing: boolean;
@@ -75,7 +78,7 @@ export function Step1Idea({
               <button
                 key={p.id}
                 type="button"
-                onClick={() => patch({ projectType: p.id })}
+                onClick={() => onProjectType(p.id)}
                 aria-pressed={s.projectType === p.id}
                 className={cx(
                   "text-left p-3 rounded-xl border transition",

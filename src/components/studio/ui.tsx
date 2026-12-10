@@ -109,7 +109,13 @@ export function Radio({ checked, tone = "lime" }: { checked: boolean; tone?: "li
   );
 }
 
-export function Toast({ message }: { message: string | null }) {
+export interface ToastAction {
+  label: string;
+  run: () => void;
+}
+
+/** `action` adds a button to the toast (e.g. "Undo" after a change that replaced several selections at once). */
+export function Toast({ message, action = null }: { message: string | null; action?: ToastAction | null }) {
   if (!message) return null;
   return (
     <div
@@ -118,6 +124,11 @@ export function Toast({ message }: { message: string | null }) {
     >
       <span className="w-2 h-2 rounded-full bg-lime animate-pulse shrink-0" />
       <span className="truncate">{message}</span>
+      {action && (
+        <button type="button" onClick={action.run} className="shrink-0 -mr-1.5 h-6 px-2.5 rounded-full bg-white text-black text-[11px] font-bold hover:bg-lime transition">
+          {action.label}
+        </button>
+      )}
     </div>
   );
 }

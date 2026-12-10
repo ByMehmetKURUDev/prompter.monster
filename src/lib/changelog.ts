@@ -22,6 +22,45 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.22",
+    date: "2026-12-10",
+    title: "Çıktı motoru v2: tek bağlam + uzman brifleri, kabul kriterleri, tipe özel kurallar; tip seçilince öneriler yüklenir",
+    items: [
+      "Yeni çıktı motoru (v2) varsayılan. Master prompt artık tek bir bağlamdan (proje, teknoloji kararları, kapsam ve kabul kriterleri, kurallar), uzman başına kısa bir briften (görev, teslim et, bitti sayılır), projeye göre 5–8 adımlık yol haritasından, eksik bilgilerden ve 'kendini doğrula' bölümünden oluşuyor. Aynı bağlamın her uzmanda tekrarı kalktı: 18 uzmanlı Markdown çıktı ≈ 43.000 karakterden ≈ 15.500 karaktere indi; tekrar eden satır oranı %63–66'dan %1'in altına.",
+      "Bilgi tabanı (src/lib/prompt-kb.ts): 63 stack seçeneğinin her biri için 'ne anlama gelir' notu, 39 özelliğin kabul kriteri, 18 uzmanın brifi ve 28 proje tipinin 'işin kuralları' (ör. neobank: çift kayıtlı işlem defteri; booking: veritabanı seviyesinde çakışma kısıtı; chrome-ext: Manifest V3). Kurallar seçime göre değişir: ödeme yoksa ödeme kuralı, Postgres yoksa RLS, WordPress yoksa WP-CLI yazılmaz.",
+      "Formatlar araca özel: v0 yalnız arayüz ve Tur 1 (≈ 2.300 karakter); Lovable/Bolt planın tamamı + 'şimdi yalnız Tur 1'; Cursor Rules kural dosyası (≈ 5.000 karakter); Claude XML etiketli; ChatGPT Markdown başlıklı. Eski motorda beş format aynı metnin farklı sarmalıydı (≈ 11.000 karakter).",
+      "Studio: proje tipi seçilince önerilen stack, özellikler, uzmanlar, ödeme ve uyumluluk birlikte yüklenir ('Geri al' düğmesiyle; yazılan fikir metnine dokunulmaz); 'Yeni proje' seçili tipin önerileriyle açılır. Boş proje gerçekten boş: eskiden NeuroFlow'un stack'i, Stripe + Iyzico ve 3D Secure geliyordu; yalnız ad verilen API ve MCP çağrıları da artık boş projeden kurulur.",
+      "Mega Chain paneli, tip sayfaları, ana sayfa, kılavuz, llms.txt ve dışa aktarılan dosyalar (AGENTS.md, CLAUDE.md, .claude/agents, .cursorrules, Copilot talimatları, Task Master PRD) yeni yol haritasını, kuralları ve bitti tanımını kullanır. Adım adları projeye göre değişir ('Mağaza optimizasyonu (ASO) ve analitik', 'Akışların kurulumu' vb.); 'Mega Chain 8 adım' ifadeleri '8 adıma kadar' oldu.",
+      "28 tip sayfası: SSS yanıtları ve giriş paragrafları çıktıyla hizalandı. Eski metinler prompt'ta olmayan içerik vaat ediyordu (denetlenen 950 iddianın 716'sı eski çıktıda yoktu; yenisinde 0 eksik). Örnek prompt'ların 'hedef kullanıcı'sı artık örnek ürünün kullanıcısı (eskiden sayfanın hedef kitlesi yazılıyordu). Önerilen stack düzeltmeleri: ai-wrapper (PostgreSQL + pgvector, Better Auth), chrome-ext (Claude Haiku 4.5), ondemand ve logistics (React Native + Expo + Next.js); headless örneğinde arama Algolia.",
+      "Geri dönüş: Admin → Ayarlar → Genel → 'Yeni çıktı motoru (v2)' kapatılırsa eski motor (v1) aynen çalışır (sunucuda en geç 15 saniyede; açık Studio sekmelerinde sayfa yenilenince). v1 yolu 2.753 çıktıda eski sürümle karşılaştırıldı: girdisi değişmeyen 2.287 çıktı bayt bayt aynı; farklı olan 466 çıktının tamamı girdi değişikliğinden (boş proje, dört tipin önerilen stack'i, tip sayfası örnekleri). Kod geri dönüşü için GitHub'da yedek/2026-12-10 dalı.",
+      "Studio hızı: çıktı motorları ve bilgi tabanı (≈ 55 kB gzip) sayfayla birlikte değil, sayfa kullanılabilir olduktan hemen sonra ayrı bir parça olarak yüklenir. Studio'nun ilk yükü 180 kB'tan 173 kB'a indi (motor aynı pakette kalsaydı 225 kB olacaktı); yerel mobil Lighthouse ortancası 94 → 96. Token sayısı motor gelince görünür (yerelde sayfa yüklendikten ≈ 0,2 sn sonra). Parça yüklenemezse üç kez denenir; olmazsa 'Çıktı yüklenemedi — Yeniden dene' gösterilir, üretim düğmesi de aynı durumu bildirir.",
+      "Testler: 8.564 çıktıda 0 sorun (28 tip × 2 dil × 5 format, tek uzman prompt'ları, proje dosyaları, girdi sadakati, Free kuralları, 3.000 rastgele kombinasyon). Aynı denetimler eski motoru her durumda yakalıyor (tekrar, yığına ait olmayan terimler, Türkçe çıktıda İngilizce cümle). Studio tarayıcı testi: 11 senaryoda 113 denetim (TR/EN, Free/Pro, v1'e dönüş, telefon, kayıtlı sürüm, bağlantı kesintisi); kopyalanan ve indirilen her metin, aynı girdi için motorun ürettiğiyle bayt bayt karşılaştırıldı.",
+    ],
+    settings: ["prompt_engine_v2"],
+    public: {
+      tr: {
+        title: "Yeni çıktı motoru: daha net, tekrarsız ve araca özel prompt'lar",
+        items: [
+          "Master prompt yeniden yazıldı: tek bir proje bağlamı, her teknoloji seçiminin ne anlama geldiği, her özellik için kabul kriteri ve her uzman için kısa bir brif (görev, teslimatlar, \"bitti\" ölçütü). Aynı bilgi artık her uzmanda tekrar etmiyor; bütün uzmanlar seçiliyken prompt eskisinin yaklaşık üçte biri uzunlukta.",
+          "Proje tipine özel kurallar: fintech'te çift kayıtlı işlem defteri, randevu ürünlerinde veritabanı seviyesinde çakışma engeli, Chrome eklentilerinde Manifest V3 kuralları gibi, deneyimli bir ekibin baştan verdiği kararlar 28 proje tipinin her biri için prompt'a yazılıyor.",
+          "Yol haritası projene göre kuruluyor: AI ya da ödeme yoksa o adım zincire girmiyor (5–8 adım). Prompt araca her adımdan sonra durup onayını beklemesini söylüyor.",
+          "v0, Lovable ve Bolt formatları tur tur ilerliyor: prompt planın tamamını içeriyor ama araca önce yalnız ilk turu yaptırıyor. Cursor formatı kısa bir kural dosyası.",
+          "Studio'da proje tipini seçince önerilen stack, özellikler ve uzmanlar birlikte yükleniyor; istemezsen \"Geri al\" ile önceki seçimlerine dönersin.",
+        ],
+      },
+      en: {
+        title: "New output engine: clearer, repetition-free prompts tailored to each tool",
+        items: [
+          "The master prompt was rewritten: one project context, what every technology choice implies, an acceptance criterion for every feature and a short brief for every expert (task, deliverables, done-test). The same information no longer repeats under every expert; with all experts selected the prompt is about a third of its former length.",
+          "Rules of the trade per project type: a double-entry ledger for fintech, database-level overlap protection for booking products, Manifest V3 rules for Chrome extensions and more. The decisions an experienced team makes up front are written into the prompt for each of the 28 project types.",
+          "The roadmap follows your project: without AI or payments that step is left out (5 to 8 steps). The prompt tells the tool to stop after every step and wait for your approval.",
+          "The v0, Lovable and Bolt formats work turn by turn: the prompt contains the whole plan but has the tool build the first turn only. The Cursor format is a short rules file.",
+          "Picking a project type in the Studio now loads its recommended stack, features and experts together; \"Undo\" brings your previous selections back.",
+        ],
+      },
+    },
+  },
+  {
     version: "4.21.3",
     date: "2026-12-10",
     title: "Geliştirici satırı: Organization JSON-LD'de creator; Studio ve site alt bilgisinde satır kırılması",

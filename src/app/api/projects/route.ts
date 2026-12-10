@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import type { ProjectSummary } from "@/lib/db";
 import { buildMegaPrompt, estimateTokens } from "@/lib/prompt";
+import { syncPromptEngine } from "@/lib/prompt-engine-server";
 import { createClient, supabaseConfigured } from "@/lib/supabase/server";
 import type { StudioState } from "@/lib/types";
 
@@ -126,6 +127,7 @@ export async function POST(req: Request) {
       .limit(1)
       .maybeSingle();
     version = (last?.version ?? 0) + 1;
+    await syncPromptEngine();
     const { error } = await supabase.from("generations").insert({
       project_id: projectId,
       owner_id: user.id,

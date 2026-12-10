@@ -1,6 +1,6 @@
 import { EMPTY_STATE, EXPERTS, PAYMENTS, PROJECT_CATEGORIES } from "./data";
 import type { Locale } from "./i18n";
-import { buildExpertPrompt, buildMegaHeader } from "./prompt";
+import { buildSamplePrompt } from "./prompt";
 import { typePages, type TypePage } from "./seo-types";
 import { quickStartState } from "./type-presets";
 import type { Expert, StudioState } from "./types";
@@ -17,16 +17,16 @@ export function sampleStateFor(page: TypePage, locale: Locale = "tr"): StudioSta
     name: page.name,
     pitch: page.samplePitch,
     description: page.sampleDescription,
-    audience: { role: page.audience, pain: "", budget: "" },
+    audience: { role: page.sampleAudience ?? page.audience, pain: "", budget: "" },
     lang: locale === "en" ? "EN" : "TR",
     format: "Claude XML",
   };
 }
 
-/** Shortened master prompt shown on the landing page: header + first expert block, trimmed. */
+/** Shortened sample shown on the type pages: the beginning of the master prompt the Studio produces for that type. */
 export function promptExcerpt(page: TypePage, maxChars = 2600, locale: Locale = "tr"): { text: string; truncated: boolean } {
   const s = sampleStateFor(page, locale);
-  const full = [buildMegaHeader(s), buildExpertPrompt(s, s.experts[0] ?? "cto")].join("\n\n---\n\n");
+  const full = buildSamplePrompt(s);
   if (full.length <= maxChars) return { text: full, truncated: false };
   const cut = full.slice(0, maxChars);
   const nl = cut.lastIndexOf("\n");

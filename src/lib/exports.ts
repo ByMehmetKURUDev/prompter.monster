@@ -3,8 +3,16 @@
  * .github/copilot-instructions.md, Task Master PRD and the structured JSON. Shared by the Studio, /api/v1 and MCP.
  */
 import { EXPERTS, MEGA_CHAIN_STEPS } from "./data";
-import { buildExpertPrompt, exportClaudeMd, exportCursorRules, exportJSON, paymentNames, projectTypeName, teamRuleBlocks } from "./prompt";
+import { buildExpertPrompt, expertTask, exportClaudeMd, exportCursorRules, exportJSON, paymentNames, projectName, projectTypeName, promptEngine, roadmapFor, teamRuleBlocks } from "./prompt";
+import { doneFor, featureLine, rulesFor, stackLines as kbStackLines } from "./prompt-kb";
 import type { Expert, StudioState } from "./types";
+
+/**
+ * With the v2 engine the files follow the project: rules for the selected stack (no TypeScript assumed), an
+ * acceptance criterion per feature, the definition of done of the kind of project and its own roadmap. With v1 they
+ * are exactly what they were.
+ */
+const v2 = () => promptEngine() === "v2";
 
 type Lang = "TR" | "EN";
 
@@ -53,6 +61,11 @@ const W = {
     agentNote:
       "When invoked: read CLAUDE.md and AGENTS.md first, stay within your specialty, make the smallest change that fully solves the task, then reply with a short report — decisions, files changed, open risks.",
     agentDesc: (e: Expert, name: string, task: string) => `${e.role} for ${name}. Use proactively for ${e.spec} work: ${task}`,
+    // v2
+    scope2: "Scope and acceptance criteria",
+    commits: "Small, focused commits (conventional commits). Update this file when a convention changes.",
+    doneFeature: "The acceptance criterion of the feature is met and demonstrated.",
+    verifyBuild: "The build, the type check (if the stack has one) and lint pass.",
   },
   TR: {
     agentsIntro: "Bu depoda çalışan AI kodlama ajanları (Codex, Cursor, Claude Code, Copilot, Jules, Amp…) için talimatlar. Prompter.Monster ile üretildi — kısa ve güncel tut.",
@@ -98,6 +111,11 @@ const W = {
     agentNote:
       "Çağrıldığında: önce CLAUDE.md ve AGENTS.md'yi oku, kendi uzmanlık alanında kal, görevi tam çözen en küçük değişikliği yap, sonra kısa bir rapor ver — kararlar, değişen dosyalar, açık riskler.",
     agentDesc: (e: Expert, name: string, task: string) => `${name} projesinin ${e.role} uzmanı. ${e.spec} işleri için proaktif kullan: ${task}`,
+    // v2
+    scope2: "Kapsam ve kabul kriterleri",
+    commits: "Küçük, odaklı commit'ler (conventional commits). Bir kural değişince bu dosyayı güncelle.",
+    doneFeature: "Özelliğin kabul kriteri karşılandı ve gösterildi.",
+    verifyBuild: "Derleme, (stack'te varsa) tip kontrolü ve lint temiz.",
   },
 } as const;
 
@@ -107,6 +125,7 @@ const trimWords = (t: string, n: number) => {
 };
 
 function stackLines(s: StudioState): string[] {
+  if (v2()) return kbStackLines(s).map((l) => `- ${l.label}: ${l.name}${l.note ? ` — ${l.note}` : ""}`);
   const rows: [string, string[]][] = [
     ["Frontend", s.frontend],
     ["Backend", s.backend],
@@ -129,9 +148,11 @@ function teamMdLines(s: StudioState, level = "##"): string[] {
 function projectLines(s: StudioState, lang: Lang): string[] {
   const w = W[lang];
   const comp = s.competitors.filter(Boolean);
+  const what = trimWords(s.description || s.pitch, 80);
   return [
-    `- ${w.what}: ${trimWords(s.description || s.pitch, 80)}`,
-    `- ${w.type}: ${projectTypeName(s.projectType)}`,
+    // v2 prints nothing for an empty field (v1 printed the bare label).
+    what || !v2() ? `- ${w.what}: ${what}` : "",
+    s.projectType || !v2() ? `- ${w.type}: ${projectTypeName(s.projectType)}` : "",
     s.audience.role ? `- ${w.users}: ${s.audience.role}${s.audience.pain ? ` — ${w.pain}: ${s.audience.pain}` : ""}${s.audience.budget ? ` — ${w.budget}: ${s.audience.budget}` : ""}` : "",
     s.usp ? `- ${w.usp}: ${s.usp}` : "",
     comp.length ? `- ${w.competitors}: ${comp.join(", ")}` : "",
@@ -140,8 +161,29 @@ function projectLines(s: StudioState, lang: Lang): string[] {
   ].filter(Boolean);
 }
 
+/** Working rules: the project's own (v2) or the fixed list of the original engine. */
+function ruleLines(s: StudioState): string[] {
+  const w = W[s.lang];
+  return v2() ? [...rulesFor(s, paymentNames(s.payments)), w.commits] : [...w.rulesList];
+}
+
+function doneLines(s: StudioState): string[] {
+  const w = W[s.lang];
+  return v2() ? [doneFor(s), w.doneFeature] : [...w.doneList];
+}
+
+function verifyLines(s: StudioState): string[] {
+  const w = W[s.lang];
+  return v2() ? [w.verifyBuild, ...w.verifyList.slice(1)] : [...w.verifyList];
+}
+
+/** The scope as a numbered list; v2 adds each feature's acceptance criterion. */
+function scopeLines(s: StudioState, features: string[] = s.features): string[] {
+  return features.map((f, i) => `${i + 1}. ${v2() ? featureLine(f, s.lang) : f}`);
+}
+
 /** AGENTS.md — the cross-tool instructions file (agents.md). `title` overrides the heading (Cursor rules reuse the body). */
-export function exportAgentsMd(s: StudioState, title = `AGENTS.md — ${s.name}`): string {
+export function exportAgentsMd(s: StudioState, title = `AGENTS.md — ${projectName(s)}`): string {
   const w = W[s.lang];
   const stack = stackLines(s);
   return [
@@ -155,16 +197,16 @@ export function exportAgentsMd(s: StudioState, title = `AGENTS.md — ${s.name}`
     ...projectLines(s, s.lang),
     "",
     ...(stack.length ? [`## ${w.stack}`, ...stack, ""] : []),
-    ...(s.features.length ? [`## ${w.scope}`, ...s.features.map((f, i) => `${i + 1}. ${f}`), ""] : []),
+    ...(s.features.length ? [`## ${v2() ? w.scope2 : w.scope}`, ...scopeLines(s), ""] : []),
     `## ${w.rules}`,
-    ...w.rulesList.map((r) => `- ${r}`),
+    ...ruleLines(s).map((r) => `- ${r}`),
     "",
     ...teamMdLines(s),
     `## ${w.done}`,
-    ...w.doneList.map((r) => `- ${r}`),
+    ...doneLines(s).map((r) => `- ${r}`),
     "",
     `## ${w.verify}`,
-    ...w.verifyList.map((r) => `- [ ] ${r}`),
+    ...verifyLines(s).map((r) => `- [ ] ${r}`),
     "",
     `## ${w.experts}`,
     w.expertsText,
@@ -178,7 +220,7 @@ export function exportAgentsMd(s: StudioState, title = `AGENTS.md — ${s.name}`
 export function exportCopilotInstructions(s: StudioState): string {
   const w = W[s.lang];
   return [
-    `# ${s.name} — Copilot instructions`,
+    `# ${projectName(s)} — Copilot instructions`,
     "",
     w.copilotIntro,
     "",
@@ -188,11 +230,11 @@ export function exportCopilotInstructions(s: StudioState): string {
     "",
     ...(stackLines(s).length ? [`## ${w.stack}`, ...stackLines(s), ""] : []),
     `## ${w.copilotCode}`,
-    ...w.rulesList.map((r) => `- ${r}`),
+    ...ruleLines(s).map((r) => `- ${r}`),
     "",
     ...teamMdLines(s),
     `## ${w.verify}`,
-    ...w.verifyList.map((r) => `- ${r}`),
+    ...verifyLines(s).map((r) => `- ${r}`),
     "",
   ]
     .join("\n")
@@ -215,8 +257,8 @@ export function exportClaudeAgents(s: StudioState): Record<string, string> {
   for (const id of s.experts) {
     const e = EXPERTS.find((x) => x.id === id);
     if (!e) continue;
-    const task = (s.lang === "EN" ? (e.taskEn ?? e.task) : e.task).replace(/\s+/g, " ").trim();
-    const description = w.agentDesc(e, s.name, trimWords(task, 28)).replace(/"/g, "'").replace(/\s+/g, " ");
+    const task = expertTask(e, s.lang).replace(/\s+/g, " ").trim();
+    const description = w.agentDesc(e, projectName(s), trimWords(task, 28)).replace(/"/g, "'").replace(/\s+/g, " ");
     out[`.claude/agents/${expertSlug(e)}.md`] = [
       "---",
       `name: ${expertSlug(e)}`,
@@ -235,8 +277,9 @@ export function exportClaudeAgents(s: StudioState): Record<string, string> {
 
 /** .cursor/rules/<slug>.mdc — Cursor's current project-rules format (always applied). */
 export function exportCursorMdc(s: StudioState): string {
-  const title = s.lang === "TR" ? `${s.name} — proje kuralları` : `${s.name} — project rules`;
-  return ["---", `description: ${s.name} — build rules (Prompter.Monster)`, "globs:", "alwaysApply: true", "---", "", exportAgentsMd(s, title)].join("\n");
+  const name = projectName(s);
+  const title = s.lang === "TR" ? `${name} — proje kuralları` : `${name} — project rules`;
+  return ["---", `description: ${name} — build rules (Prompter.Monster)`, "globs:", "alwaysApply: true", "---", "", exportAgentsMd(s, title)].join("\n");
 }
 
 /** .taskmaster/docs/prd.txt — Task Master's PRD template, filled (then: task-master parse-prd). */
@@ -248,10 +291,12 @@ export function exportTaskMasterPrd(s: StudioState): string {
   const mvp = feat.slice(0, Math.min(feat.length, 8));
   const later = feat.slice(mvp.length);
   const pay = s.payments.length ? paymentNames(s.payments) : "";
+  const n2 = v2();
+  const road = n2 ? roadmapFor(s) : [];
   const lines: (string | null)[] = [
     "<context>",
     "# Overview",
-    `${s.name} — ${s.pitch}`,
+    n2 && !s.pitch ? projectName(s) : `${projectName(s)} — ${s.pitch}`,
     s.description ? "" : null,
     s.description || null,
     "",
@@ -259,11 +304,15 @@ export function exportTaskMasterPrd(s: StudioState): string {
     s.usp ? `${tr ? "Değer / farklılık" : "Value / differentiation"}: ${s.usp}` : null,
     "",
     "# Core Features",
-    ...feat.map((f, i) => `${i + 1}. ${f}`),
+    ...(n2 && s.features.length ? scopeLines(s, feat) : feat.map((f, i) => `${i + 1}. ${f}`)),
     "",
-    tr
-      ? `Her özellik için: kullanıcı hikâyesi, ölçülebilir kabul kriterleri, API + UI + test. Her biri şu vaade hizmet etmeli: "${s.pitch || s.name}".`
-      : `For every feature: a user story, measurable acceptance criteria, API + UI + tests. Each must serve the promise: "${s.pitch || s.name}".`,
+    n2
+      ? tr
+        ? `Her özellik için bir kullanıcı hikâyesi yaz; kabul kriteri yukarıdaki satırdır. Her biri şu vaade hizmet etmeli: "${s.pitch || projectName(s)}".`
+        : `Write a user story for every feature; its acceptance criterion is the line above. Each must serve the promise: "${s.pitch || projectName(s)}".`
+      : tr
+        ? `Her özellik için: kullanıcı hikâyesi, ölçülebilir kabul kriterleri, API + UI + test. Her biri şu vaade hizmet etmeli: "${s.pitch || s.name}".`
+        : `For every feature: a user story, measurable acceptance criteria, API + UI + tests. Each must serve the promise: "${s.pitch || s.name}".`,
     "",
     "# User Experience",
     s.audience.role ? `- Persona: ${s.audience.role}${s.audience.pain ? ` — ${s.audience.pain}` : ""}` : null,
@@ -273,44 +322,74 @@ export function exportTaskMasterPrd(s: StudioState): string {
     "<PRD>",
     "# Technical Architecture",
     ...stackLines(s),
-    `- ${tr ? "Veri modeli" : "Data model"}: ${tr ? "kullanıcı/organizasyon, çekirdek varlıklar, denetim kaydı; kullanıcı verisinde RLS" : "users/organizations, core entities, audit log; RLS on user data"}`,
-    pay ? `- ${w.payments}: ${pay} → webhook → background job → entitlement → audit log` : null,
+    n2
+      ? `- ${tr ? "Veri modeli" : "Data model"}: ${tr ? "kapsamdaki özelliklerin varlıkları ve ilişkileri; kullanıcı verisine erişim sunucuda zorlanır" : "the entities and relations of the features in scope; access to user data is enforced on the server"}`
+      : `- ${tr ? "Veri modeli" : "Data model"}: ${tr ? "kullanıcı/organizasyon, çekirdek varlıklar, denetim kaydı; kullanıcı verisinde RLS" : "users/organizations, core entities, audit log; RLS on user data"}`,
+    pay
+      ? n2
+        ? `- ${w.payments}: ${pay} → ${tr ? "imzası doğrulanan webhook → sipariş ya da abonelik durumu → işlem kaydı" : "signature-verified webhook → order or subscription status → logged"}`
+        : `- ${w.payments}: ${pay} → webhook → background job → entitlement → audit log`
+      : null,
     s.compliance.length ? `- ${w.compliance}: ${s.compliance.join(", ")}` : null,
     "",
     ...teamMdLines(s, "#"),
     "# Development Roadmap",
     "## MVP",
-    tr ? "- Temel: kimlik doğrulama, veritabanı şeması + migration'lar, uygulama iskeleti ve düzen" : "- Foundation: authentication, database schema + migrations, app shell and layout",
+    n2
+      ? tr
+        ? "- Temel: proje iskeleti, veri modeli ve (kapsamdaysa) kimlik doğrulama"
+        : "- Foundation: project skeleton, data model and (if in scope) authentication"
+      : tr
+        ? "- Temel: kimlik doğrulama, veritabanı şeması + migration'lar, uygulama iskeleti ve düzen"
+        : "- Foundation: authentication, database schema + migrations, app shell and layout",
     ...mvp.map((f) => `- ${f}`),
-    pay ? (tr ? `- Ödeme ve plan yetkileri (${pay})` : `- Billing and plan entitlements (${pay})`) : null,
+    pay && !(n2 && mvp.includes("Billing & Subscriptions")) ? (tr ? `- Ödeme ve plan yetkileri (${pay})` : `- Billing and plan entitlements (${pay})`) : null,
     ...(later.length ? ["", tr ? "## Sonraki aşama" : "## Future enhancements", ...later.map((f) => `- ${f}`)] : []),
     "",
     "# Logical Dependency Chain",
-    tr ? "1. Temel: auth, şema, iskelet" : "1. Foundation: auth, schema, app shell",
-    tr ? `2. Görünür ilk değer: ${mvp[0]}` : `2. First visible value: ${mvp[0]}`,
-    ...mvp.slice(1).map((f, i) => `${i + 3}. ${f}`),
-    tr ? `${mvp.length + 2}. Ödeme, analitik, lansman kontrol listesi` : `${mvp.length + 2}. Billing, analytics, launch checklist`,
+    ...(n2
+      ? road.map((st) => `${st.n}. ${st.title} — ${st.out}`)
+      : [
+          tr ? "1. Temel: auth, şema, iskelet" : "1. Foundation: auth, schema, app shell",
+          tr ? `2. Görünür ilk değer: ${mvp[0]}` : `2. First visible value: ${mvp[0]}`,
+          ...mvp.slice(1).map((f, i) => `${i + 3}. ${f}`),
+          tr ? `${mvp.length + 2}. Ödeme, analitik, lansman kontrol listesi` : `${mvp.length + 2}. Billing, analytics, launch checklist`,
+        ]),
     "",
     "# Risks and Mitigations",
-    ...(tr
-      ? [
-          "- Kapsam kayması → MVP listesi dışındaki her şey 'Sonraki aşama'ya.",
-          "- Güvenlik/uyumluluk → RLS, sunucuda yetki, gizli anahtarlar ortam değişkeninde; uyumluluk kontrol listesi.",
-          "- Ödeme hataları → idempotent webhook'lar, test modu, abonelik durum makinesi.",
-          "- Performans → p95 < 100 ms bütçesi, önbellek, N+1 yok.",
-        ]
-      : [
-          "- Scope creep → anything not in the MVP list goes to Future enhancements.",
-          "- Security/compliance → RLS, server-side authorization, secrets in env vars; a compliance checklist.",
-          "- Payment bugs → idempotent webhooks, test mode, a subscription state machine.",
-          "- Performance → a p95 < 100 ms budget, caching, no N+1 queries.",
-        ]),
+    ...(n2
+      ? tr
+        ? [
+            "- Kapsam kayması → MVP listesi dışındaki her şey 'Sonraki aşama'ya.",
+            "- Güvenlik ve uyumluluk → yetki sunucuda, gizli anahtarlar ortam değişkeninde; seçilen uyumluluk gerekleri için kontrol listesi.",
+            ...(pay ? ["- Ödeme hataları → aynı olay iki kez gelse de tek kez işlenen webhook'lar, test modu, durum makinesi."] : []),
+            `- Kalite → bitti tanımı: ${doneFor(s)}`,
+          ]
+        : [
+            "- Scope creep → anything not in the MVP list goes to Future enhancements.",
+            "- Security and compliance → server-side authorization, secrets in env vars; a checklist for the selected compliance requirements.",
+            ...(pay ? ["- Payment bugs → webhooks that are processed once even if an event arrives twice, test mode, a state machine."] : []),
+            `- Quality → definition of done: ${doneFor(s)}`,
+          ]
+      : tr
+        ? [
+            "- Kapsam kayması → MVP listesi dışındaki her şey 'Sonraki aşama'ya.",
+            "- Güvenlik/uyumluluk → RLS, sunucuda yetki, gizli anahtarlar ortam değişkeninde; uyumluluk kontrol listesi.",
+            "- Ödeme hataları → idempotent webhook'lar, test modu, abonelik durum makinesi.",
+            "- Performans → p95 < 100 ms bütçesi, önbellek, N+1 yok.",
+          ]
+        : [
+            "- Scope creep → anything not in the MVP list goes to Future enhancements.",
+            "- Security/compliance → RLS, server-side authorization, secrets in env vars; a compliance checklist.",
+            "- Payment bugs → idempotent webhooks, test mode, a subscription state machine.",
+            "- Performance → a p95 < 100 ms budget, caching, no N+1 queries.",
+          ]),
     "",
     "# Appendix",
     comp.length ? `- ${w.competitors}: ${comp.join(", ")}` : null,
     s.monetization.length ? `- ${w.money}: ${s.monetization.join(", ")}` : null,
     `- ${tr ? "Uzmanlar" : "Experts"}: ${s.experts.map((id) => EXPERTS.find((e) => e.id === id)?.role ?? id).join(", ")}`,
-    `- Mega Chain: ${MEGA_CHAIN_STEPS.join(" → ")}`,
+    n2 ? `- ${tr ? "Yol haritası" : "Roadmap"}: ${road.map((st) => st.title).join(" → ")}` : `- Mega Chain: ${MEGA_CHAIN_STEPS.join(" → ")}`,
     `- ${tr ? "Kaynak" : "Source"}: Prompter.Monster (prompter.monster)`,
     "</PRD>",
     "",

@@ -53,4 +53,6 @@ export interface MeResponse {
   costs?: { enhance: number; suggest: number; refine: number };
   /** Payment provider wired on the server, or null while Pro is "coming soon". */
   billing?: "lemonsqueezy" | null;
+  /** Prompt engine the Studio should build with (admin setting `prompt_engine_v2`). */
+  engine?: "v1" | "v2";
 }

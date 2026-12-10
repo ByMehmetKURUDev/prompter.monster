@@ -8,10 +8,10 @@ import type { MeResponse } from "@/lib/db";
 import { ApiError, type CreditInfo, enhanceDescription, refinePrompt, suggestStack } from "@/lib/client";
 import { lhref, type Locale } from "@/lib/i18n";
 import { type PlanId, limitsFor } from "@/lib/plans";
-import { buildExpertPrompt, estimateTokens, projectTypeName, qualityScore } from "@/lib/prompt";
+import { projectTypeName, qualityScore, setPromptEngine, type PromptEngine } from "@/lib/prompt-shared";
 import type { StudioText } from "@/lib/studio-i18n";
 import { track } from "@/lib/track";
-import { quickStartState } from "@/lib/type-presets";
+import { presetPatch, quickStartState, stackPatch } from "@/lib/type-presets";
 import type { StudioState, TeamRules } from "@/lib/types";
 import { Footer } from "./Footer";
 import { Nav } from "./Nav";
@@ -22,8 +22,9 @@ import { Step2Stack } from "./Step2Stack";
 import { Step3Features } from "./Step3Features";
 import { Step4Experts } from "./Step4Experts";
 import { StepBar } from "./StepBar";
-import { Toast, cx } from "./ui";
+import { Toast, type ToastAction, cx } from "./ui";
 import { useCatalog } from "./useCatalog";
+import { loadPromptLib, usePromptLib } from "./usePromptLib";
 import { useStudio } from "./useStudio";
 import { useT } from "./useT";
 
@@ -97,6 +98,8 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   const catalog = useCatalog();
   const [navTab, setNavTab] = useState("Studio");
   const [toast, setToast] = useState<string | null>(null);
+  const [toastAction, setToastAction] = useState<ToastAction | null>(null);
+  const toastTimer = useRef<number | null>(null);
   const [released, setReleased] = useState(false);
   const [generating, setGenerating] = useState(false);
   const [outTab, setOutTab] = useState<string>("cto");
@@ -136,12 +139,27 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   const autosaveRef = useRef<(keepalive?: boolean) => void>(() => {});
   const rememberLastRef = useRef<(id: string, st: StudioState) => void>(() => {});
 
-  const quality = useMemo(() => qualityScore(s), [s]);
-  const tokens = useMemo(() => estimateTokens(s), [s]);
+  // Which prompt engine to build with: v2 unless the admin switched back to v1 (reported by /api/me). The builder's
+  // switch is module-level, so it is set while rendering and `engine` is a dependency of everything built from it.
+  const engine: PromptEngine = me?.engine === "v1" ? "v1" : "v2";
+  setPromptEngine(engine);
+  // The engines themselves (and the knowledge base) arrive in their own chunk a moment after the page: `lib` is null
+  // until then, and nothing that is built from them is shown yet.
+  const { lib } = usePromptLib();
 
-  const say = useCallback((m: string, ms = 2500) => {
+  const quality = useMemo(() => qualityScore(s), [s]);
+  const tokens = useMemo(() => (lib ? lib.estimateTokens(s) : null), [s, engine, lib]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Shows a toast; a newer toast replaces the previous one (and its timer). `action` adds a button, e.g. Undo. */
+  const say = useCallback((m: string, ms = 2500, action: ToastAction | null = null) => {
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
     setToast(m);
-    window.setTimeout(() => setToast(null), ms);
+    setToastAction(action);
+    toastTimer.current = window.setTimeout(() => {
+      toastTimer.current = null;
+      setToast(null);
+      setToastAction(null);
+    }, ms);
   }, []);
 
   const refreshMe = useCallback(async () => {
@@ -179,7 +197,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
     };
   }, [meId]);
   /** What the outputs, exports and refine see: the project + the team conventions unless this project switched them off. */
-  const outState = useMemo<StudioState>(() => (teamRules && s.useTeamRules !== false ? { ...s, team: teamRules } : s), [s, teamRules]);
+  const outState = useMemo<StudioState>(() => (teamRules && s.useTeamRules !== false ? { ...s, team: teamRules } : { ...s }), [s, teamRules, engine]); // eslint-disable-line react-hooks/exhaustive-deps
   const toggleTeamRules = useCallback(() => uPatch({ useTeamRules: s.useTeamRules === false }), [uPatch, s.useTeamRules]);
 
   // Unsaved changes + autosave scheduling. A freshly loaded project becomes the saved baseline (resync).
@@ -545,8 +563,12 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
       track("quick_start", { project_type: preset.projectType });
       say(t.quickStart(projectTypeName(preset.projectType)), 5000);
     } else if (sp.get("new") === "1") {
+      // A new project starts from the default type's recommendation, like "Yeni Canavar Yarat".
+      const fresh = quickStartState("saas-dash", locale === "en" ? "EN" : "TR");
       switchContext(null, false);
-      reset(true);
+      quietTrimUntil.current = Date.now() + 8000;
+      if (fresh) load(fresh);
+      else reset(true);
       setVersions([]);
     }
     // Back from checkout: the webhook flips the plan within seconds — poll until it lands.
@@ -708,7 +730,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   };
 
   const refine = async (expertId: string) => {
-    if (refining) return;
+    if (refining || !lib) return; // the button is part of the output, which is only there once the engines are
     const e = EXPERTS.find((x) => x.id === expertId);
     if (!e) return;
     setRefining(true);
@@ -717,7 +739,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
     abortRef.current = ac;
     try {
       await refinePrompt(
-        { prompt: buildExpertPrompt(outState, expertId), expertRole: e.role, lang: s.lang, format: s.format },
+        { prompt: lib.buildExpertPrompt(outState, expertId), expertRole: e.role, lang: s.lang, format: s.format },
         (acc) => setRefined((prev) => ({ ...prev, [expertId]: acc })),
         ac.signal,
         (c) => applyCredits(c),
@@ -739,7 +761,17 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   /* ---- wizard actions ---- */
   const generate = () => {
     setGenerating(true);
+    // The output is built in the browser, so the engines must be there; normally they loaded long before this click.
+    const ready = loadPromptLib().then(
+      () => true,
+      () => false,
+    );
     window.setTimeout(async () => {
+      if (!(await ready)) {
+        setGenerating(false);
+        say(t.outputLoadFailed, 6000);
+        return;
+      }
       setGenerating(false);
       setReleased(true);
       setOutTab(s.experts[0] ?? "cto");
@@ -748,9 +780,44 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
     }, 1400);
   };
 
+  /**
+   * Picking a project type (sidebar or the step-1 tiles) loads that type's recommended stack, features, experts,
+   * payments, monetization and compliance. The idea text, output language and format stay. One click on Undo puts
+   * the previous selections back.
+   */
+  const applyType = (id: string) => {
+    const cur = stateRef.current;
+    if (id === cur.projectType) return;
+    const preset = presetPatch(id, locale === "en" ? "EN" : "TR");
+    if (!Object.keys(preset).length) {
+      uPatch({ projectType: id }); // a type without a preset: nothing else to load
+      return;
+    }
+    const next: Partial<StudioState> = { ...stackPatch(id), ...preset };
+    const before = Object.fromEntries((Object.keys(next) as (keyof StudioState)[]).map((k) => [k, cur[k]])) as Partial<StudioState>;
+    quietTrimUntil.current = Date.now() + 8000; // the Free-plan trim that may follow needs no second toast
+    uPatch(next);
+    setAiPicks(null);
+    setAiWhy("");
+    track("quick_start", { project_type: id, source: "studio" });
+    say(t.typeApplied(projectTypeName(id)), 8000, {
+      label: t.undo,
+      run: () => {
+        quietTrimUntil.current = Date.now() + 8000;
+        uPatch(before);
+        say(t.undone);
+      },
+    });
+  };
+
   const onNew = () => {
+    // A new project starts from the selected type's recommendation (stack, features, experts) with empty idea fields.
+    const lang = locale === "en" ? "EN" : "TR";
+    const fresh = quickStartState(stateRef.current.projectType, lang) ?? quickStartState("saas-dash", lang);
     switchContext(null, false);
-    reset(true);
+    quietTrimUntil.current = Date.now() + 8000;
+    if (fresh) load(fresh);
+    else reset(true);
     setReleased(false);
     setRefined({});
     setAiPicks(null);
@@ -761,7 +828,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
     url.searchParams.delete("project");
     url.searchParams.delete("version");
     window.history.replaceState(null, "", url.toString());
-    say(t.newProject);
+    say(t.newProject(projectTypeName(fresh?.projectType ?? stateRef.current.projectType)), 5000);
   };
 
   const onTemplate = (name: string) => {
@@ -798,12 +865,12 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   return (
     <div className="min-h-screen bg-ink-950 text-zinc-100">
       <Nav active={navTab} onTab={onNavTab} me={me} onSave={() => save(false)} saving={saving} dirty={dirty} autosave={autosave} />
-      <Toast message={toast} />
+      <Toast message={toast} action={toastAction} />
 
       <div className="flex">
         <Sidebar
           projectType={s.projectType}
-          onProjectType={(id) => uPatch({ projectType: id })}
+          onProjectType={applyType}
           onNew={onNew}
           onTemplate={onTemplate}
           usedToday={usage.used}
@@ -853,7 +920,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
 
           <div className="px-4 lg:px-8 py-6 max-w-[900px]">
             {s.step === 1 && (
-              <Step1Idea s={s} patch={uPatch} toggle={uToggle} onEnhance={enhance} enhancing={enhancing} cost={costs.enhance} onNotify={say} />
+              <Step1Idea s={s} patch={uPatch} onProjectType={applyType} toggle={uToggle} onEnhance={enhance} enhancing={enhancing} cost={costs.enhance} onNotify={say} />
             )}
             {s.step === 2 && <Step2Stack s={s} toggle={toggleStack} onSuggest={suggest} suggesting={suggesting} aiPicks={aiPicks} aiWhy={aiWhy} cost={costs.suggest} />}
             {s.step === 3 && <Step3Features s={s} toggle={uToggle} />}

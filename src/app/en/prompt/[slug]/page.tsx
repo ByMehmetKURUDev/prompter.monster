@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { TypePageView, typePageMeta } from "@/components/site/PromptPagesView";
 import { loadCatalog } from "@/lib/catalog-server";
+import { syncPromptEngine } from "@/lib/prompt-engine-server";
 import { alternatesFor, ogImages, twitterImages } from "@/lib/i18n";
 import { pageTitle } from "@/lib/page-meta";
 
@@ -26,6 +27,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function TypePromptPageEn({ params }: Props) {
   const { slug } = await params;
-  await loadCatalog();
+  await Promise.all([loadCatalog(), syncPromptEngine()]);
   return <TypePageView slug={slug} locale="en" />;
 }

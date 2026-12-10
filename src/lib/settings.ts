@@ -28,6 +28,7 @@ export const SETTINGS_REGISTRY: SettingDef[] = [
   { key: "maintenance_mode", label: "Bakım modu", description: "Açıkken sitede bakım şeridi görünür; AI çağrıları ve ödeme kapanır (sayfalar okunabilir kalır).", type: "boolean", default: false, group: "Genel", isPublic: true, since: "2026-09-26" },
   { key: "signup_enabled", label: "Yeni kayıt", description: "Kapalıyken giriş sayfası yalnız mevcut hesaplara izin verir (Supabase tarafında da kapatılabilir).", type: "boolean", default: true, group: "Genel", isPublic: true, since: "2026-09-26" },
   { key: "share_enabled", label: "Paylaşım sayfaları", description: "Kapalıyken yeni /p/<slug> bağlantısı üretilemez; mevcutlar açık kalır.", type: "boolean", default: true, group: "Genel", isPublic: true, since: "2026-09-26" },
+  { key: "prompt_engine_v2", label: "Yeni çıktı motoru (v2)", description: "Açık: prompt'lar yeni motorla üretilir (tek bağlam + uzman brifleri, özellik başına kabul kriteri, teknolojiye özgü mimari, araca özel Cursor / v0 / Lovable formatları). Kapatırsan Studio, API, MCP ve örnek sayfalar birkaç saniye içinde eski motora döner; kayıtlı versiyonlar ve paylaşım sayfaları etkilenmez.", type: "boolean", default: true, group: "Genel", since: "2026-12-10" },
 
   // Duyuru
   { key: "announcement", label: "Duyuru şeridi", description: "Boş değilse sitenin üstünde görünür (örn. 'Product Hunt lansmanı: yıllık planda %30 — kod PH30').", type: "text", default: "", group: "Duyuru", isPublic: true, since: "2026-09-26" },

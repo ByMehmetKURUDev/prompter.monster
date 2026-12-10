@@ -27,7 +27,8 @@ export function Step4Experts({
   patch: (p: Partial<StudioState>) => void;
   onGenerate: () => void;
   generating: boolean;
-  tokens: number;
+  /** null until the prompt engines have loaded (a moment after the page). */
+  tokens: number | null;
   plan: PlanId;
   limits: PlanLimits;
 }) {
@@ -169,7 +170,7 @@ export function Step4Experts({
 
       <div className="flex items-center justify-center gap-6 text-[11px] text-zinc-600 flex-wrap">
         <span className="flex items-center gap-1">
-          <Gauge className="w-3 h-3" aria-hidden /> {t.tokens(tokens.toLocaleString(locale === "en" ? "en-US" : "tr-TR"))}
+          <Gauge className="w-3 h-3" aria-hidden /> {t.tokens(tokens === null ? "…" : tokens.toLocaleString(locale === "en" ? "en-US" : "tr-TR"))}
         </span>
         <span className="flex items-center gap-1">
           <Brain className="w-3 h-3" aria-hidden /> {t.counts(s.experts.length, s.features.length)}

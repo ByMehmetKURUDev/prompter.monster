@@ -54,7 +54,9 @@ export class ApiInputError extends Error {
 export function stateFromInput(input: GenerateInputT, plan: PlanId): { state: StudioState; notes: string[] } {
   const notes: string[] = [];
   const base0 = input.lang === "EN" ? EMPTY_STATE_EN : EMPTY_STATE;
-  let base: StudioState = { ...base0 };
+  // No projectType: a blank project of no particular type. The prompt then asks the AI to propose a stack and a scope
+  // instead of printing a demo stack the caller never chose.
+  let base: StudioState = { ...base0, projectType: "" };
   if (input.projectType) {
     const preset = quickStartState(input.projectType, input.lang === "TR" ? "TR" : "EN");
     if (!preset) throw new ApiInputError("unknown_type", `Unknown projectType "${input.projectType}". Call list_project_types / GET /api/v1/types.`);

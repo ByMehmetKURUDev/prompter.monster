@@ -23,7 +23,7 @@ export const metadata: Metadata = {
     siteName: "Prompter.Monster",
     locale: "tr_TR",
     title: "Prompter.Monster — Fikirden master build prompt'a",
-    description: "18 uzman canavar, 8 adımlı mega chain, 5 çıktı formatı. Fikrini AI kodlama araçlarına hazır prompt'a çevir.",
+    description: "18 uzman canavar, 8 adıma kadar Mega Chain, 5 çıktı formatı. Fikrini AI kodlama araçlarına hazır prompt'a çevir.",
     images: ogImages("tr"),
   },
   twitter: { card: "summary_large_image", title: "Prompter.Monster", description: "Fikirden master build prompt'a.", images: twitterImages("tr") },

@@ -6,13 +6,13 @@ import { useMemo, useState } from "react";
 import { useLocale } from "@/components/site/LocaleProvider";
 import { BUILDERS, EXPERTS, EXPORT_TARGETS, MEGA_CHAIN_STEPS } from "@/lib/data";
 import { lhref } from "@/lib/i18n";
-import { buildExpertPrompt, buildMegaPreview, buildMegaPrompt, exportJSON, sectionHeadings, slugify } from "@/lib/prompt";
+import { promptEngine, sectionHeadings, slugify } from "@/lib/prompt-shared";
 import { copyText, downloadBytes, downloadText } from "@/lib/client";
-import { PROJECT_FILES, buildProjectFiles } from "@/lib/exports";
 import { zipFiles } from "@/lib/zip";
 import { PRO_EXPORTS, type PlanId, type PlanLimits } from "@/lib/plans";
 import type { StudioState, TeamRules } from "@/lib/types";
 import { Spinner, cx } from "./ui";
+import { loadPromptLib, usePromptLib } from "./usePromptLib";
 import { useT } from "./useT";
 
 /** Section cards of the expert view; titles come from the locale's `output.sections`. */
@@ -83,7 +83,8 @@ export function OutputPanel({
   tab: string;
   onTab: (t: string) => void;
   quality: number;
-  tokens: number;
+  /** null until the prompt engines have loaded (a moment after the page). */
+  tokens: number | null;
   onReset: () => void;
   onRefine: (expertId: string) => void;
   refining: boolean;
@@ -102,6 +103,8 @@ export function OutputPanel({
   const locale = useLocale();
   const t = useT().output;
   const pricing = lhref("/pricing", locale);
+  // The engines build everything below the stats; they load a moment after the page, so `lib` starts out null.
+  const { lib, failed } = usePromptLib();
 
   const copy = async (text: string, key: string) => {
     const ok = await copyText(text);
@@ -111,8 +114,18 @@ export function OutputPanel({
     } else toast(t.copyFailed);
   };
 
+  // Steps of the Mega Chain panel: the project's own roadmap (v2), or the fixed eight of the original engine.
+  const chain = useMemo<{ title: string; note: string }[]>(() => {
+    if (promptEngine() === "v1") return MEGA_CHAIN_STEPS.map((title) => ({ title, note: t.stepDeliverables }));
+    if (!lib) return [];
+    return lib.roadmapFor(s).map((st) => ({
+      title: st.title,
+      note: [st.out, st.experts.map((id) => EXPERTS.find((e) => e.id === id)?.role ?? id).join(", ")].filter(Boolean).join(" · "),
+    }));
+  }, [s, t, lib]);
+
   const activeExpert = EXPERTS.find((e) => e.id === tab);
-  const basePrompt = useMemo(() => (activeExpert ? buildExpertPrompt(s, activeExpert.id) : ""), [s, activeExpert]);
+  const basePrompt = useMemo(() => (activeExpert && lib ? lib.buildExpertPrompt(s, activeExpert.id) : ""), [s, activeExpert, lib]);
   const shownPrompt = activeExpert && refined[activeExpert.id] ? refined[activeExpert.id] : basePrompt;
   const isRefined = Boolean(activeExpert && refined[activeExpert.id]);
 
@@ -121,14 +134,15 @@ export function OutputPanel({
       toast(t.exportProOnly(pricing));
       return;
     }
+    if (!lib) return;
     const slug = slugify(s.name);
     switch (id) {
       case "md":
-        return downloadText(`${slug}-master-prompt.md`, buildMegaPrompt({ ...s, format: s.format === "Claude XML" ? "Claude XML" : "ChatGPT Markdown" }), "text/markdown;charset=utf-8");
+        return downloadText(`${slug}-master-prompt.md`, lib.buildMegaPrompt({ ...s, format: s.format === "Claude XML" ? "Claude XML" : "ChatGPT Markdown" }), "text/markdown;charset=utf-8");
       case "json":
-        return downloadText(`${slug}-prompt-monster.json`, exportJSON(s), "application/json;charset=utf-8");
+        return downloadText(`${slug}-prompt-monster.json`, lib.exportJSON(s), "application/json;charset=utf-8");
       case "txt":
-        return downloadText(`${slug}-master-prompt.txt`, buildMegaPrompt(s));
+        return downloadText(`${slug}-master-prompt.txt`, lib.buildMegaPrompt(s));
     }
   };
 
@@ -138,14 +152,15 @@ export function OutputPanel({
       toast(t.exportProOnly(pricing));
       return;
     }
-    const all = buildProjectFiles(s);
+    if (!lib) return;
+    const all = lib.buildProjectFiles(s);
     const slug = slugify(s.name);
     if (id === "all") {
       downloadBytes(`${slug}-agent-files.zip`, zipFiles(all));
       toast(t.zipReady(Object.keys(all).length));
       return;
     }
-    const def = PROJECT_FILES.find((f) => f.id === id);
+    const def = lib.PROJECT_FILES.find((f) => f.id === id);
     if (!def) return;
     const picked = Object.entries(all).filter(([p]) => (def.path.endsWith("/") ? p.startsWith(def.path) : p === def.path));
     if (picked.length === 1 && !def.path.endsWith("/")) {
@@ -183,8 +198,8 @@ export function OutputPanel({
           </div>
           <div className="rounded-xl bg-ink-800 border border-ink-600 p-3">
             <div className="text-[10px] text-zinc-500">TOKENS</div>
-            <div className="text-[13px] font-mono font-bold">{tokens.toLocaleString(locale === "en" ? "en-US" : "tr-TR")}</div>
-            <div className="text-[10px] text-zinc-600">{t.cost((tokens * 0.000003).toFixed(2))}</div>
+            <div className="text-[13px] font-mono font-bold">{tokens === null ? "—" : tokens.toLocaleString(locale === "en" ? "en-US" : "tr-TR")}</div>
+            <div className="text-[10px] text-zinc-600">{tokens === null ? "\u00a0" : t.cost((tokens * 0.000003).toFixed(2))}</div>
           </div>
           <div className="rounded-xl bg-ink-800 border border-ink-600 p-3">
             <div className="text-[10px] text-zinc-500">OPTIMIZED</div>
@@ -236,6 +251,22 @@ export function OutputPanel({
               ))}
             </div>
           </div>
+        </div>
+      ) : !lib ? (
+        <div className="flex-1 grid place-items-center p-8 text-center" role="status" aria-live="polite">
+          {failed ? (
+            <div className="space-y-3 max-w-[280px]">
+              <div className="text-[14px] font-bold">{t.loadFailedTitle}</div>
+              <div className="text-[12px] text-zinc-500 leading-relaxed">{t.loadFailedBody}</div>
+              <button type="button" onClick={() => void loadPromptLib().catch(() => {})} className="h-9 px-4 rounded-lg bg-white text-black text-[12px] font-bold">
+                {t.retry}
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-[12px] text-zinc-400">
+              <Spinner className="w-4 h-4" /> {t.preparing}
+            </div>
+          )}
         </div>
       ) : (
         <>
@@ -290,18 +321,18 @@ export function OutputPanel({
                     <Lock className="w-5 h-5 text-lime" aria-hidden />
                   </div>
                   <div className="mt-3 text-[14px] font-bold">{t.megaLockedTitle}</div>
-                  <p className="mt-1 text-[12px] text-zinc-400 leading-relaxed">{t.megaLockedBody(MEGA_CHAIN_STEPS.length)}</p>
+                  <p className="mt-1 text-[12px] text-zinc-400 leading-relaxed">{t.megaLockedBody(chain.length)}</p>
                   <Link href={pricing} className="mt-4 inline-flex h-9 px-4 rounded-lg bg-lime text-black text-[12px] font-bold items-center gap-1.5">
                     <Crown className="w-3.5 h-3.5" aria-hidden /> {t.goProPrice}
                   </Link>
                 </div>
                 <div className="rounded-xl bg-ink-800 border border-ink-600 p-4 opacity-60 select-none" aria-hidden>
-                  <div className="text-[11px] font-bold tracking-widest text-zinc-500 mb-3">{t.previewSteps(MEGA_CHAIN_STEPS.length)}</div>
+                  <div className="text-[11px] font-bold tracking-widest text-zinc-500 mb-3">{t.previewSteps(chain.length)}</div>
                   <div className="space-y-2">
-                    {MEGA_CHAIN_STEPS.map((st, i) => (
-                      <div key={st} className="flex items-center gap-3 text-[12px] text-zinc-500">
-                        <span className="w-6 h-6 rounded-full bg-ink-950 border border-ink-600 grid place-items-center text-[10px] font-bold">{i + 1}</span>
-                        {st}
+                    {chain.map((st, i) => (
+                      <div key={st.title} className="flex items-center gap-3 text-[12px] text-zinc-500">
+                        <span className="w-6 h-6 shrink-0 rounded-full bg-ink-950 border border-ink-600 grid place-items-center text-[10px] font-bold">{i + 1}</span>
+                        {st.title}
                       </div>
                     ))}
                   </div>
@@ -310,15 +341,15 @@ export function OutputPanel({
             ) : tab === "mega" ? (
               <div className="p-4 space-y-4">
                 <div className="rounded-xl bg-ink-800 border border-ink-600 p-4">
-                  <div className="text-[11px] font-bold tracking-widest text-lime mb-3">{t.megaSteps(MEGA_CHAIN_STEPS.length)}</div>
+                  <div className="text-[11px] font-bold tracking-widest text-lime mb-3">{t.megaSteps(chain.length)}</div>
                   <div className="space-y-0 relative">
                     <div className="absolute left-[15px] top-4 bottom-4 w-px bg-gradient-to-b from-lime via-violet to-lime/20" />
-                    {MEGA_CHAIN_STEPS.map((st, i) => (
-                      <div key={st} className="relative flex gap-3 pb-4">
+                    {chain.map((st, i) => (
+                      <div key={st.title} className="relative flex gap-3 pb-4">
                         <div className="w-8 h-8 rounded-full bg-ink-950 border border-ink-400 grid place-items-center text-[11px] font-bold shrink-0 z-10">{i + 1}</div>
-                        <div className="flex-1 rounded-xl bg-ink-950 border border-ink-600 p-3">
-                          <div className="text-[12px] font-semibold">{st}</div>
-                          <div className="text-[11px] text-zinc-500 mt-1">{t.stepDeliverables}</div>
+                        <div className="flex-1 min-w-0 rounded-xl bg-ink-950 border border-ink-600 p-3">
+                          <div className="text-[12px] font-semibold">{st.title}</div>
+                          <div className="text-[11px] text-zinc-500 mt-1 leading-relaxed">{st.note}</div>
                         </div>
                       </div>
                     ))}
@@ -329,14 +360,14 @@ export function OutputPanel({
                     <span className="text-[11px] font-semibold">MASTER PROMPT (One-Shot)</span>
                     <button
                       type="button"
-                      onClick={() => copy(buildMegaPrompt(s), "mega")}
+                      onClick={() => copy(lib.buildMegaPrompt(s), "mega")}
                       className="h-7 px-2.5 rounded-lg bg-ink-600 border border-ink-400 text-[11px] flex items-center gap-1"
                     >
                       {copied === "mega" ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />} Copy All
                     </button>
                   </div>
                   <div className="mono text-[11px] leading-relaxed text-zinc-400 bg-ink-950 rounded-lg p-3 border border-ink-600 max-h-[300px] overflow-y-auto whitespace-pre-wrap scrollbar-thin">
-                    {buildMegaPreview(s)}
+                    {lib.buildMegaPreview(s)}
                   </div>
                 </div>
               </div>
@@ -382,7 +413,7 @@ export function OutputPanel({
                     </button>
                   </div>
                   <div className="mt-3 divide-y divide-ink-600 rounded-lg border border-ink-600 bg-ink-950">
-                    {PROJECT_FILES.map((f) => (
+                    {lib.PROJECT_FILES.map((f) => (
                       <div key={f.id} className="flex items-center justify-between gap-3 px-3 py-2">
                         <div className="min-w-0">
                           <div className="text-[11.5px] font-mono text-zinc-200 truncate">{f.label}</div>
@@ -428,7 +459,7 @@ export function OutputPanel({
                             return;
                           }
                           const fmt = b === "Cursor" || b === "Windsurf" ? "Cursor Rules" : b === "v0" ? "v0" : b === "Lovable" || b === "Bolt" ? "Lovable/Bolt" : "ChatGPT Markdown";
-                          copy(buildMegaPrompt({ ...s, format: fmt }), `b:${b}`);
+                          copy(lib.buildMegaPrompt({ ...s, format: fmt }), `b:${b}`);
                         }}
                         className={cx("h-9 rounded-lg bg-ink-950 border border-ink-600 text-[11px] font-medium hover:border-ink-400 flex items-center justify-center gap-1", !limits.builders && "opacity-60")}
                       >

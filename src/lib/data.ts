@@ -177,7 +177,10 @@ export const STACK_LABELS: Record<StackKey, string> = {
 /** Default AI suggestion per project type (used when no API key is configured). */
 export const STACK_SUGGESTIONS: Record<string, string[]> = {
   "saas-dash": ["Next.js 16 (App Router)", "Hono + CF Workers", "Neon Serverless", "Clerk", "Typesense"],
-  "ai-wrapper": ["Next.js 16 (App Router)", "Elysia (Bun)", "Qdrant Vector DB", "Claude Sonnet 5", "Vercel AI SDK", "Groq (open models)"],
+  // One database for users, credits and vectors (pgvector); a dedicated vector DB is a later, optional step.
+  "ai-wrapper": ["Next.js 16 (App Router)", "Elysia (Bun)", "PostgreSQL + pgvector", "Better Auth", "Claude Sonnet 5", "Vercel AI SDK", "Groq (open models)"],
+  // The web app behind the extension (accounts, sync, billing) and a fast model for the in-page assistant.
+  "chrome-ext": ["Next.js 16 (App Router)", "Hono + CF Workers", "Supabase", "Supabase Auth", "Claude Haiku 4.5", "Resend"],
   headless: ["Next.js 16 (App Router)", "Go Fiber", "PlanetScale", "Algolia"],
   marketplace: ["Next.js 16 (App Router)", "NestJS", "PostgreSQL + pgvector", "Better Auth", "Meilisearch"],
   neobank: ["Next.js 16 (App Router)", "Go Fiber", "PostgreSQL + pgvector", "WorkOS SSO"],
@@ -189,6 +192,9 @@ export const STACK_SUGGESTIONS: Record<string, string[]> = {
   landing: ["Astro 6", "Hono + CF Workers", "Resend"],
   mobile: ["React Native + Expo", "Hono + CF Workers", "Supabase", "Supabase Auth", "Expo EAS + Push"],
   "internal-tool": ["Next.js 16 (App Router)", "tRPC + Next", "PostgreSQL + pgvector", "WorkOS SSO", "Meilisearch"],
+  // A mobile app for the people in the field next to the web dashboard of the operations team.
+  ondemand: ["React Native + Expo", "Next.js 16 (App Router)", "Hono + CF Workers", "Supabase", "Supabase Auth", "Expo EAS + Push"],
+  logistics: ["React Native + Expo", "Next.js 16 (App Router)", "Hono + CF Workers", "Supabase", "Supabase Auth", "Expo EAS + Push"],
 };
 
 export const FEATURE_GROUPS: FeatureGroup[] = [
@@ -521,7 +527,26 @@ export const DEFAULT_STATE: StudioState = {
   format: "Claude XML",
 };
 
-/** A blank project for "Yeni Canavar Yarat". */
+/** What a blank project has in every list: nothing the user did not choose (no demo stack, payments or compliance). */
+const NOTHING_SELECTED = {
+  monetization: [],
+  frontend: [],
+  backend: [],
+  database: [],
+  auth: [],
+  ai: [],
+  realtime: [],
+  search: [],
+  features: [],
+  payments: [],
+  compliance: [],
+  experts: [],
+} satisfies Partial<StudioState>;
+
+/**
+ * A blank project: the base of the type quick starts (type-presets.ts fills in the type's stack, features and
+ * experts) and of API calls. It carries only the output settings of the demo, none of its content.
+ */
 export const EMPTY_STATE: StudioState = {
   ...DEFAULT_STATE,
   name: "",
@@ -530,9 +555,7 @@ export const EMPTY_STATE: StudioState = {
   audience: { role: "", pain: "", budget: "" },
   competitors: ["", "", ""],
   usp: "",
-  monetization: [],
-  features: [],
-  experts: [],
+  ...NOTHING_SELECTED,
 };
 
 /**
@@ -549,7 +572,7 @@ export const DEFAULT_STATE_EN: StudioState = {
   lang: "EN",
 };
 
-/** A blank project for "Create New Monster" on English pages (EMPTY_STATE over the English defaults). */
+/** The blank project of English pages and English API calls (EMPTY_STATE over the English defaults). */
 export const EMPTY_STATE_EN: StudioState = {
   ...DEFAULT_STATE_EN,
   name: "",
@@ -558,7 +581,5 @@ export const EMPTY_STATE_EN: StudioState = {
   audience: { role: "", pain: "", budget: "" },
   competitors: ["", "", ""],
   usp: "",
-  monetization: [],
-  features: [],
-  experts: [],
+  ...NOTHING_SELECTED,
 };

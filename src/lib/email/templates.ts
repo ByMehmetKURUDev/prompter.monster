@@ -203,7 +203,7 @@ function copy(kind: EmailKind, r: EmailRecipient, site: string) {
               items: [
                 { title: "Describe your idea", text: "A name, a one-line pitch and your audience are enough. Or start from a project type: the recommended stack and features come pre-filled." },
                 { title: "Pick your stack and features", text: "Payment provider and constraints like GDPR included — every choice ends up in the prompt." },
-                { title: "Choose your experts and unleash the monster", text: "Experts like the CTO, PM and Designer each add their own task block. Copy the output and paste it into your AI tool." },
+                { title: "Choose your experts and unleash the monster", text: "Experts like the CTO, PM and Designer each add their own brief: the task, the deliverables and the done-test. Copy the output and paste it into your AI tool." },
               ],
             },
             { t: "button", label: "Open the Studio", href: studio },
@@ -229,7 +229,7 @@ function copy(kind: EmailKind, r: EmailRecipient, site: string) {
               items: [
                 { title: "Fikrini anlat", text: "Ad, tek cümlelik pitch ve hedef kitle yeterli. İstersen bir proje tipiyle başla; önerilen stack ve özellikler hazır gelir." },
                 { title: "Stack'i ve özellikleri seç", text: "Ödeme sağlayıcısı, KVKK/GDPR gibi kısıtlar dahil — her seçim prompt'a işlenir." },
-                { title: "Uzmanları seç, canavarı serbest bırak", text: "CTO, PM, Design gibi uzmanlar kendi görev bloklarını ekler. Çıktıyı kopyala, AI aracına yapıştır." },
+                { title: "Uzmanları seç, canavarı serbest bırak", text: "CTO, PM, Design gibi uzmanlar kendi brifini ekler: görev, teslimatlar ve \"bitti\" ölçütü. Çıktıyı kopyala, AI aracına yapıştır." },
               ],
             },
             { t: "button", label: "Studio'yu aç", href: studio },
