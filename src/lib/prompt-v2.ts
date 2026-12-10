@@ -20,6 +20,7 @@ import {
   GENERIC_BRIEF,
   OWN_CRITERIA,
   UI_EXPERTS,
+  criteriaFor,
   doneFor,
   familyOf,
   featureLine,
@@ -149,6 +150,7 @@ const W = {
     v0User: "Kullanıcı",
     v0Product: "Ürün",
     v0Now: "Bu turda yalnız şunları üret (Tur 1):",
+    v0NowCriterion: (c: string) => `Bu ekranın kabul kriteri: ${c} Kriterin arayüz dışında kalan kısmı bilgi içindir.`,
     v0Rules: "Kurallar",
     v0RuleTech: (fe: string) => (fe ? `Teknoloji: ${fe}. Bunu üretemiyorsan en yakın karşılığını kullan ve hangisini değiştirdiğini söyle.` : "Arayüz teknolojisi seçilmedi; kendi varsayılanını kullan ve hangisini seçtiğini söyle."),
     v0RuleList: [
@@ -269,6 +271,7 @@ const W = {
     v0User: "User",
     v0Product: "Product",
     v0Now: "In this turn build only this (Turn 1):",
+    v0NowCriterion: (c: string) => `This screen's acceptance criterion: ${c} The part of the criterion outside the UI is for information.`,
     v0Rules: "Rules",
     v0RuleTech: (fe: string) => (fe ? `Technology: ${fe}. If you can't produce that, use the closest equivalent and say which one you replaced.` : "No UI technology was selected; use your default and say which one you chose."),
     v0RuleList: [
@@ -605,8 +608,14 @@ function masterV0(s: StudioState): string {
   const role = one(s.audience.role);
   const pain = one(s.audience.pain);
   const desc = one(s.description);
-  const detailed = s.features.slice(0, V0_DETAILED);
-  const rest = s.features.slice(V0_DETAILED);
+  // The screen turn 1 builds carries its acceptance criterion there, and is not asked for again in a later turn.
+  const fam = familyOf(s);
+  const first = fam === "automation" || fam === "content" ? "" : mainScreen(s);
+  const firstCriterion = first ? criteriaFor(first, s.lang) : "";
+  const later = first ? s.features.filter((f) => f !== first) : s.features;
+  const detailedCount = V0_DETAILED - (firstCriterion ? 1 : 0);
+  const detailed = later.slice(0, detailedCount);
+  const rest = later.slice(detailedCount);
   const ui = expertsOf(s).filter((e) => UI_EXPERTS.includes(e.id));
   const lines = stackLines(s);
   // v0 builds the web UI: a mobile app next to it, like every other layer, is "outside the UI".
@@ -619,7 +628,7 @@ function masterV0(s: StudioState): string {
     [...(role ? [`${t.v0User}: ${[role, pain ? `${t.pain}: ${pain}` : ""].filter(Boolean).join(" · ")}`] : pain ? [`${t.painAlone}: ${pain}`] : []), ...(desc ? [`${t.v0Product}: ${trimWords(desc, 60)}`] : []), t.answerLang].join("\n"),
     `${t.v0Now}\n${shellTurn(s)
       .lines.map((l, i) => `${i + 1}. ${l}`)
-      .join("\n")}`,
+      .join("\n")}${firstCriterion ? `\n${t.v0NowCriterion(firstCriterion)}` : ""}`,
     `${t.v0Rules}:\n${[t.v0RuleTech((front.length ? front : s.frontend).join(", ")), ...t.v0RuleList].map((l) => `- ${l}`).join("\n")}`,
     ...(team ? [`${t.team}:\n${team}`] : []),
     ...(detailed.length ? [`${t.v0Later}\n${scopeList(s, detailed, 2).join("\n")}${rest.length ? `\n${t.v0More}: ${rest.join(", ")}` : ""}`] : []),

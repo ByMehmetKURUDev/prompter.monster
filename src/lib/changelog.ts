@@ -22,6 +22,17 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.22.1",
+    date: "2026-12-10",
+    title: "v0 formatı: Tur 1'de kurulan ekran sonraki turlarda yeniden istenmiyor",
+    items: [
+      "v0 çıktısında Tur 1 ana ekranı kuruyordu (ör. “Dashboard + Command Palette” ekranı, örnek veriyle), ama aynı özellik “Sonraki turlar” listesinde bir kez daha isteniyordu. Artık o özelliğin kabul kriteri Tur 1'in altına yazılıyor ve özellik sonraki turlardan çıkıyor; turlar 2'den başlayıp kesintisiz numaralanıyor. Kriteri yazılan özellik sayısı yine en çok 10 (Tur 1'deki dahil); kalanlar “Daha sonra” satırında adlarıyla duruyor.",
+      "Ana ekranı olmayan projelerde çıktı aynı: otomasyon ve içerik sitesi tiplerinde, ya da ekran niteliğinde bir özellik seçilmemişse Tur 1 değişmedi. Lovable/Bolt formatına dokunulmadı: orada Tur 1 ekranı örnek veriyle kurar, özellik turu aynı ekranı gerçek veriyle ve kabul kriteriyle tamamlar.",
+      "Etki: karşılaştırılan 2.753 v2 çıktısından 60'ı değişti, hepsi v0 formatında (28 tipin 24'ü × 2 dil ve demo projenin v0 çıktıları; +43 ile +75 karakter). v0 ortanca uzunluğu TR 2.398 → 2.442, EN 2.291 → 2.357 karakter. Eski motor (v1) 2.753/2.753 çıktıda aynı.",
+      "Testler: 8.564 çıktıda 0 sorun; tip sayfası iddia denetimi 950 iddiada 0 sorun. Tarama testine iki denetim eklendi: v0'da Tur 1 ekranı sonraki turlarda tekrar etmiyor, seçilen her özellik v0 çıktısında adıyla geçiyor. Yeni denetim 4.22'yi 3.000 kombinasyonda 277 kez yakalıyor, bu sürümde 0.",
+    ],
+  },
+  {
     version: "4.22",
     date: "2026-12-10",
     title: "Çıktı motoru v2: tek bağlam + uzman brifleri, kabul kriterleri, tipe özel kurallar; tip seçilince öneriler yüklenir",
