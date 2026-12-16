@@ -22,6 +22,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.26",
+    date: "2026-12-17",
+    title: "Fiyat sayfası: Monster Max ($59) ve kendi anahtarınla ücretsiz AI",
+    items: [
+      "Fiyat sayfasına üçüncü kart: Monster Max $59/ay ($590/yıl), Pro'nun hepsi + 3 kişilik takım (sen + 2 üye), takım kütüphanesi ve kuralları, öncelikli destek. Pro gibi 'Yakında'; satın alma yok, 'haber al' e-postası. Karşılaştırma tablosuna MAX sütunu ve takım satırı.",
+      "AI sunucu tarafında kapalıyken 'AI düğmeleri yakında' kutusu yerine 'AI ücretsiz, özellikler plana göre': düğmeler kendi anahtarla (BYOK) çalışır, ücret yok. Tablo ve SSS buna göre.",
+      "Fiyat sayfası meta açıklamaları (TR/EN) güncellendi: kredi vaadi kaldırıldı, Max eklendi. Ödeme (Lemon Squeezy canlı mod, Max ürünü) henüz bağlı değil.",
+    ],
+    public: {
+      tr: { title: "Fiyatlar: Monster Max ve ücretsiz AI", items: ["Ekipler için Monster Max ($59/ay): Pro'nun hepsi + 3 kişilik takım. Pro ile birlikte satışa açılacak.", "AI düğmeleri her planda kendi AI anahtarınla ücretsiz; planlar Studio özelliklerini belirler."] },
+      en: { title: "Pricing: Monster Max and free AI", items: ["Monster Max for teams ($59/mo): everything in Pro + a team of 3. It opens together with Pro.", "The AI buttons are free on every plan with your own AI key; plans set the Studio features."] },
+    },
+  },
+  {
     version: "4.25",
     date: "2026-12-16",
     title: "Çerezsiz ölçüm (Yönetim → Trafik), rehber yazıları, vitrin",
