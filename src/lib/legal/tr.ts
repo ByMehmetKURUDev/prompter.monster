@@ -336,6 +336,7 @@ export function trDoc(slug: LegalSlug, i: LegalInfo): LegalDoc {
         intro: [
           "Çerezler, bir web sitesini ziyaret ettiğinde tarayıcına kaydedilen küçük metin dosyalarıdır. Prompter.Monster'da varsayılan olarak yalnızca Hizmet'in çalışması için gerekli çerezleri kullanırız. Analitik ve reklam çerezleri yalnızca izin verirsen etkinleşir ve iznini istediğin zaman geri alabilirsin.",
           i.tracking ? "Tercihlerini aşağıdaki düğmeyle istediğin zaman değiştirebilirsin." : "**Şu anda sitede analitik veya reklam etiketi etkin değildir; yalnızca zorunlu çerezler kullanılmaktadır.** Bu etiketler ileride etkinleştirilirse sana önceden izin soran bir bant gösterilir.",
+          "**Çerezsiz ziyaret sayımı:** Hangi sayfaların kaç kez açıldığını, ziyaretlerin hangi siteden geldiğini ve Studio'da kaç prompt üretildiğini gün bazında toplam sayı olarak sayarız. Bunun için cihazına çerez ya da başka bir kayıt yazılmaz; IP adresin, tarayıcı bilgin ya da seni tanıtan bir kimlik saklanmaz ve sayılar kişiyle eşleştirilemez. Tarayıcında 'Do Not Track' ya da Global Privacy Control açıksa hiç sayılmazsın.",
         ],
         sections: [
           {

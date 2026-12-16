@@ -336,6 +336,7 @@ export function enDoc(slug: LegalSlug, i: LegalInfo): LegalDoc {
         intro: [
           "Cookies are small text files stored by your browser when you visit a website. By default Prompter.Monster only uses cookies that are needed for the Service to work. Analytics and advertising cookies are only enabled with your consent, which you can withdraw at any time.",
           i.tracking ? "You can change your choices at any time with the button below." : "**No analytics or advertising tags are active on the site right now; only strictly necessary cookies are used.** If such tags are enabled in the future, you will see a banner asking for your consent first.",
+          "**Cookieless visit counting:** we count, as daily totals, how often each page is opened, which sites visits come from and how many prompts are generated in the Studio. Nothing is written to your device for this; your IP address, browser details or any identifier are not stored, and the numbers cannot be linked to a person. If Do Not Track or Global Privacy Control is on in your browser, you are not counted at all.",
         ],
         sections: [
           {

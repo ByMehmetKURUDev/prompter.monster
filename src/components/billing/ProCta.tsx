@@ -166,6 +166,7 @@ export function ProCta({ className, next = "/pricing", code }: { className?: str
             const r = await fetch("/api/billing/interest", { method: "POST" });
             if (!r.ok) throw new Error(((await r.json().catch(() => ({}))) as { error?: string }).error ?? c.notSaved);
             setDone(true);
+            track("pro_interest");
           } catch (e) {
             setErr((e as Error).message);
           } finally {

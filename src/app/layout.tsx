@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { ConsentManager } from "@/components/site/ConsentManager";
+import { SiteBeacon } from "@/components/site/SiteBeacon";
 import { SiteNotice } from "@/components/site/SiteNotice";
 import { ogImages, twitterImages } from "@/lib/i18n";
 
@@ -52,6 +53,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <SiteNotice />
         {children}
         <ConsentManager />
+        <SiteBeacon />
       </body>
     </html>
   );

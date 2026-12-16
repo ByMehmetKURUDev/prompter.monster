@@ -7,6 +7,7 @@ import { LEGAL_SLUGS, LEGAL_UPDATED } from "@/lib/legal/types";
 import { profileSitemapUsernames } from "@/lib/profile";
 import { exploreList } from "@/lib/explore";
 import { templateIds } from "@/components/site/TemplatesView";
+import { guideSlugs } from "@/components/site/GuidesView";
 
 // Served on demand: the Workers deployment has no incremental cache, so ISR would freeze the list at build time.
 export const dynamic = "force-dynamic";
@@ -44,6 +45,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       { url: `${site}/en/templates/${id}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.5 },
     ]),
     { url: `${site}/en/templates`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${site}/guides`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
+    { url: `${site}/en/guides`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
+    ...guideSlugs().flatMap((slug) => [
+      { url: `${site}/guides/${slug}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.6 },
+      { url: `${site}/en/guides/${slug}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.5 },
+    ]),
     ...TYPE_PAGES.filter((p) => visible.has(p.id)).map((p) => ({ url: `${site}/prompt/${p.slug}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.7 })),
     // English twins
     { url: `${site}/en`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },

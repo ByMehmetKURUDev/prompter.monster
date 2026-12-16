@@ -690,6 +690,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
         say(failText(locale, t, j, t.shareFailed), 3500);
         return;
       }
+      track("share");
       const ok = await navigator.clipboard.writeText(j.url).then(() => true, () => false);
       say(ok ? t.linkCopied(j.url) : t.linkShown(j.url), 6000);
       window.open(j.url, "_blank", "noopener");
@@ -952,7 +953,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
     setAiPicks(null);
     setAiWhy("");
     window.scrollTo({ top: 0 });
-    track("quick_start", { project_type: ref.type, source: "template", template: id });
+    track("template_open", { project_type: ref.type, template: id });
     say(t.templateApplied(locale === "en" ? ref.en : ref.tr), 9000, { label: t.undo, run: undo });
   };
 
@@ -1078,7 +1079,10 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
       />
       <Toast message={toast} action={toastAction} />
       {paletteOpen && <CommandPalette open onClose={closePalette} items={paletteItems} />}
-      {aiConnectOpen && <AiConnect locale={locale === "en" ? "en" : "tr"} serverAi={serverAi} onClose={() => setAiConnectOpen(false)} onChange={(on) => say(on ? t.aiConnected : t.aiDisconnected)} />}
+      {aiConnectOpen && <AiConnect locale={locale === "en" ? "en" : "tr"} serverAi={serverAi} onClose={() => setAiConnectOpen(false)} onChange={(on) => {
+            say(on ? t.aiConnected : t.aiDisconnected);
+            if (on) track("byok_connect");
+          }} />}
 
       <div className="flex">
         <Sidebar
@@ -1122,7 +1126,10 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
                 role="tab"
                 aria-selected={view === v}
                 data-pm={`view-${v}`}
-                onClick={() => setView(v)}
+                onClick={() => {
+                  setView(v);
+                  if (v === "project" && view !== "project") track("project_space");
+                }}
                 className={cx("h-8 px-3 rounded-full text-[12px] font-semibold border", view === v ? "bg-white text-black border-white" : "bg-ink-800 border-ink-600 text-zinc-400 hover:text-white")}
               >
                 {v === "build" ? t.viewBuild : t.viewProject}

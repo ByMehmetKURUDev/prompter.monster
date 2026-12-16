@@ -22,6 +22,34 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.25",
+    date: "2026-12-16",
+    title: "Çerezsiz ölçüm (Yönetim → Trafik), rehber yazıları, vitrin",
+    items: [
+      "Çerezsiz ölçüm: /api/m (sayfa görüntüleme, dışarıdan giriş = ziyaret, dil, Studio olayları) gün bazında toplam sayar; cihaza hiçbir şey yazılmaz, IP/kimlik saklanmaz; botlar, DNT ve GPC sayılmaz. Migration 0027_site_stats.sql (site_stats, bump_site_stat yalnız service_role, admin_site_stats). Yönetim → Trafik: ziyaret, sayfa görüntüleme, Studio açılışı, üretim, kaynaklar, olaylar, en çok görülen sayfalar. track() olayları da sayılır: generate, template_open, project_space, byok_connect, share, pro_interest, sign_up, login, begin_checkout, purchase. Çerez Politikası'na açıklama eklendi.",
+      "Rehberler: /guides ve /guides/[slug] (+ /en): Cursor için master prompt, Claude Code için CLAUDE.md, Lovable'da ilk prompt, Türkiye'de SaaS (iyzico, e-Fatura, KVKK). Article ve breadcrumb JSON-LD, site haritası, alt bilgide 'Yazılar'.",
+      "Vitrin: ana sayfadaki topluluk kitleri öne çıkarılanları (Yönetim → Paylaşımlar ★) önce gösterir; galeride 3'ten az proje varsa yerine 6 hazır şablon çıkar.",
+    ],
+    public: {
+      tr: {
+        title: "Rehber yazıları ve ana sayfada hazır şablonlar",
+        items: [
+          "Yeni rehberler: Cursor için master prompt, Claude Code için CLAUDE.md, Lovable'da ilk prompt ve Türkiye'de SaaS kurarken iyzico, e-Fatura ve KVKK.",
+          "Ana sayfada topluluğun öne çıkan projeleri ve hazır şablonlar.",
+          "Ziyaretleri çerezsiz sayıyoruz: cihazına hiçbir şey yazılmaz, seni tanıtan bir bilgi saklanmaz.",
+        ],
+      },
+      en: {
+        title: "Guides and starter templates on the home page",
+        items: [
+          "New guides: a master prompt for Cursor, CLAUDE.md for Claude Code, your first Lovable prompt, and building a SaaS for Turkey with iyzico, e-invoicing and KVKK.",
+          "The community's featured projects and starter templates on the home page.",
+          "We now count visits without cookies: nothing is written to your device and nothing that identifies you is kept.",
+        ],
+      },
+    },
+  },
+  {
     version: "4.24",
     date: "2026-12-16",
     title: "Araç seti ve proje alanı: kendi AI anahtarın, ajan MCP araçları, görev planı, mimari, maliyet, teklif; Türkiye paketi ve şablon sayfaları",

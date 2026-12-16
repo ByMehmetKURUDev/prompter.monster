@@ -17,7 +17,7 @@ import { updateSession } from "@/lib/supabase/middleware";
 export async function middleware(request: NextRequest) {
   // Public API + MCP authenticate with API keys, never cookies: skip the session refresh entirely.
   const p = request.nextUrl.pathname;
-  if (p.startsWith("/api/v1/") || p === "/api/mcp" || p === "/llms.txt") return NextResponse.next();
+  if (p.startsWith("/api/v1/") || p === "/api/mcp" || p === "/api/m" || p === "/llms.txt") return NextResponse.next();
   const langRedirect = preferredLanguageRedirect(request);
   if (langRedirect) {
     applyAttribution(request, langRedirect);

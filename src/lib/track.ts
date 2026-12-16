@@ -5,6 +5,7 @@
  */
 
 import { hasConsent } from "./consent";
+import { STAT_EVENTS, type StatEvent } from "./site-stats";
 
 type Params = Record<string, string | number | boolean | undefined>;
 
@@ -15,9 +16,9 @@ declare global {
   }
 }
 
-export type TrackEvent = "sign_up" | "login" | "generate" | "share" | "begin_checkout" | "purchase" | "view_pricing" | "quick_start";
+export type TrackEvent = StatEvent;
 
-const META_MAP: Record<TrackEvent, string> = {
+const META_MAP: Partial<Record<TrackEvent, string>> = {
   sign_up: "CompleteRegistration",
   login: "Login",
   generate: "GeneratePrompt",
@@ -28,8 +29,21 @@ const META_MAP: Record<TrackEvent, string> = {
   quick_start: "QuickStart",
 };
 
+/** Cookieless count for Admin → Trafik (no consent needed: nothing is stored on the device, nothing identifies the visitor). */
+function countEvent(event: TrackEvent): void {
+  try {
+    const nav = navigator as Navigator & { globalPrivacyControl?: boolean };
+    if (nav.doNotTrack === "1" || nav.globalPrivacyControl || !(STAT_EVENTS as readonly string[]).includes(event)) return;
+    const body = JSON.stringify({ e: event });
+    if (!navigator.sendBeacon?.("/api/m", new Blob([body], { type: "application/json" }))) void fetch("/api/m", { method: "POST", body, keepalive: true });
+  } catch {
+    /* never break the app */
+  }
+}
+
 export function track(event: TrackEvent, params: Params = {}): void {
   if (typeof window === "undefined") return;
+  countEvent(event);
   try {
     const ga = process.env.NEXT_PUBLIC_GA_ID;
     if (ga && hasConsent("analytics")) window.gtag?.("event", event, { ...params, send_to: ga });
@@ -40,6 +54,7 @@ export function track(event: TrackEvent, params: Params = {}): void {
     if (ads && label) window.gtag?.("event", "conversion", { send_to: `${ads}/${label}`, value: params.value, currency: params.currency ?? "USD" });
     const std = ["CompleteRegistration", "InitiateCheckout", "Purchase", "ViewContent"];
     const name = META_MAP[event];
+    if (!name) return;
     if (std.includes(name)) window.fbq?.("track", name, params);
     else window.fbq?.("trackCustom", name, params);
   } catch {

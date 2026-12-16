@@ -16,7 +16,9 @@ export async function GET(req: Request) {
   const items = await exploreList({
     lang: langParam === "TR" || langParam === "EN" ? langParam : undefined,
     sort: "liked",
-    limit: 6,
+    limit: 12,
   });
-  return NextResponse.json(items, { headers: { "Cache-Control": "public, max-age=30, s-maxage=120" } });
+  // Vitrin: projects an admin marked "featured" (Admin → Paylaşımlar ★) come first, then the most liked.
+  const picked = [...items].sort((a, b) => Number(b.featured) - Number(a.featured)).slice(0, 6);
+  return NextResponse.json(picked, { headers: { "Cache-Control": "public, max-age=30, s-maxage=120" } });
 }
