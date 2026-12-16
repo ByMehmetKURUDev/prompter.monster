@@ -1,9 +1,10 @@
 "use client";
 
-import { Brain, Crown, Gauge, Lock, Star } from "lucide-react";
+import { ArrowRight, Brain, Crown, Gauge, Info, Lock, Star } from "lucide-react";
 import Link from "next/link";
 import { useLocale } from "@/components/site/LocaleProvider";
 import { EXPERTS, FORMATS } from "@/lib/data";
+import { MIN_EXPERTS } from "@/lib/input-coach";
 import { lhref } from "@/lib/i18n";
 import type { PlanId, PlanLimits } from "@/lib/plans";
 import type { OutputFormat, OutputLang, StudioState } from "@/lib/types";
@@ -20,6 +21,9 @@ export function Step4Experts({
   tokens,
   plan,
   limits,
+  quality,
+  qualityBand,
+  onStep,
 }: {
   s: StudioState;
   onToggleExpert: (id: string) => void;
@@ -31,11 +35,19 @@ export function Step4Experts({
   tokens: number | null;
   plan: PlanId;
   limits: PlanLimits;
+  /** The Input Coach score and its word ("Good"): the same number the step bar and the output panel show. */
+  quality: number;
+  qualityBand: string;
+  onStep: (n: 1 | 2 | 3 | 4) => void;
 }) {
   const locale = useLocale();
   const t = useT().step4;
   const pricing = lhref("/pricing", locale);
-  const okCount = s.experts.length >= 3 && s.experts.length <= 5;
+  const okCount = s.experts.length >= MIN_EXPERTS && s.experts.length <= 5;
+  // What keeps the button off, said next to it: a disabled button alone left people guessing.
+  const needName = !s.name.trim();
+  const needExperts = s.experts.length < MIN_EXPERTS;
+  const blocked = needName || needExperts;
   const atCap = s.experts.length >= limits.experts;
   const isFree = plan !== "pro";
 
@@ -137,7 +149,7 @@ export function Step4Experts({
                   type="button"
                   onClick={() => onFormat(f as OutputFormat)}
                   aria-pressed={s.format === f}
-                  title={allowed ? undefined : "Pro plan"}
+                  title={allowed ? undefined : t.proPlanTitle}
                   className={cx(
                     "px-3 h-9 rounded-xl border text-[12px] flex items-center gap-1.5",
                     s.format === f ? "bg-ink-800 border-violet text-white" : "bg-ink-950 border-ink-600 text-zinc-500",
@@ -156,7 +168,9 @@ export function Step4Experts({
       <button
         type="button"
         onClick={onGenerate}
-        disabled={s.experts.length < 3 || generating}
+        disabled={blocked || generating}
+        aria-describedby={blocked ? "generate-needs" : undefined}
+        data-pm="generate"
         className="w-full h-[64px] rounded-2xl bg-gradient-to-r from-lime to-violet text-black font-black text-[15px] tracking-widest flex items-center justify-center gap-3 shadow-[0_0_40px_rgba(163,255,18,0.4)] hover:shadow-[0_0_60px_rgba(163,255,18,0.6)] hover:scale-[1.01] transition disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
       >
         {generating ? (
@@ -168,7 +182,27 @@ export function Step4Experts({
         )}
       </button>
 
-      <div className="flex items-center justify-center gap-6 text-[11px] text-zinc-600 flex-wrap">
+      {blocked && (
+        <div id="generate-needs" data-pm="generate-needs" className="-mt-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-[12px] text-amber-200 space-y-1.5">
+          {needName && (
+            <div className="flex items-center gap-2 flex-wrap">
+              <Info className="w-3.5 h-3.5 shrink-0" aria-hidden />
+              <span>{t.needName}</span>
+              <button type="button" onClick={() => onStep(1)} className="h-6 px-2 rounded-md bg-amber-500/20 border border-amber-500/30 text-[11px] font-semibold flex items-center gap-1 hover:bg-amber-500/30">
+                {t.goToName} <ArrowRight className="w-3 h-3" aria-hidden />
+              </button>
+            </div>
+          )}
+          {needExperts && (
+            <div className="flex items-center gap-2">
+              <Info className="w-3.5 h-3.5 shrink-0" aria-hidden />
+              <span>{t.needExperts(s.experts.length, MIN_EXPERTS)}</span>
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="flex items-center justify-center gap-x-6 gap-y-1 text-[11px] text-zinc-600 flex-wrap">
         <span className="flex items-center gap-1">
           <Gauge className="w-3 h-3" aria-hidden /> {t.tokens(tokens === null ? "…" : tokens.toLocaleString(locale === "en" ? "en-US" : "tr-TR"))}
         </span>
@@ -176,7 +210,7 @@ export function Step4Experts({
           <Brain className="w-3 h-3" aria-hidden /> {t.counts(s.experts.length, s.features.length)}
         </span>
         <span className="flex items-center gap-1">
-          <Star className="w-3 h-3" aria-hidden /> {t.qualityScore}
+          <Star className="w-3 h-3" aria-hidden /> {t.quality(quality, qualityBand)}
         </span>
       </div>
     </div>

@@ -239,14 +239,18 @@ export function stackFor(typeId: string): string[] {
   return STACK_SUGGESTIONS[typeId] ?? FALLBACK_STACK;
 }
 
-/** The recommended stack split into the StudioState buckets. */
-export function stackPatch(typeId: string): Partial<StudioState> {
-  const labels = stackFor(typeId);
+/** Stack labels split into the StudioState buckets (every bucket is set, so a previous stack is fully replaced). */
+export function stackPatchFor(labels: readonly string[]): Partial<StudioState> {
   const patch: Partial<StudioState> = {};
   for (const key of STACK_KEYS) {
     patch[key] = (STACK[key] as readonly string[]).filter((x) => labels.includes(x));
   }
   return patch;
+}
+
+/** The recommended stack split into the StudioState buckets. */
+export function stackPatch(typeId: string): Partial<StudioState> {
+  return stackPatchFor(stackFor(typeId));
 }
 
 /** Blank project pre-filled with a type's experts, features, payments and stack (Studio `?type=<id>`). */

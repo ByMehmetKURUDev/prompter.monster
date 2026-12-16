@@ -25,18 +25,6 @@ export function promptEngine(): PromptEngine {
   return engine;
 }
 
-/** Quality score 50–98, same heuristic as the original Studio (it reads the inputs only, so it needs no engine). */
-export function qualityScore(s: StudioState): number {
-  let p = 50;
-  if (s.name.length > 2) p += 5;
-  if (s.pitch.length > 10) p += 10;
-  if (s.description.length > 50) p += 10;
-  if (s.features.length > 5) p += 10;
-  if (s.experts.length >= 3) p += 10;
-  if (s.frontend.length && s.backend.length && s.database.length) p += 5;
-  return Math.min(98, p);
-}
-
 /** "a" / "an" before an English role ("an AI Engineer", "an SEO/AEO Strategist", "a QA Automation"). */
 export function article(role: string): "a" | "an" {
   const w = role.trim().split(/[\s/&]+/)[0] ?? "";

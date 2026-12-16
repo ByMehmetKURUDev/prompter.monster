@@ -40,6 +40,15 @@ const T = {
     needs: "Gerekir",
     free: "Ücretsiz",
     keyPro: "Anahtar + Pro",
+    key: "Anahtar · ücretsiz",
+    agentTitle: "Kendi ajanını bağla",
+    agentLead: "Kodu senin ajanın yazar, planı Prompter.Monster tutar. AI maliyeti senin aracında; burada kredi düşmez.",
+    agentSteps: [
+      ["Projeyi kaydet", "Studio'da projeni oluştur ve kaydet. Planı ve görevleri proje alanında görürsün."],
+      ["Anahtarı ekle", "API anahtarı oluştur ve aşağıdaki kurulumda MCP yapılandırmasına ekle."],
+      ["Ajanına söyle", "Aşağıdaki komutu ajanına ver. Her görevde promptu alır, işi yapar, durumu bildirir."],
+    ],
+    agentPrompt: "prompt-monster araçlarıyla \"<proje adı>\" projemin planındaki sıradaki görevi al (get_task), başlarken update_task_status ile doing, bütün kabul kriterleri geçince done yap. Bitince sonraki göreve geç; her görevden sonra bana kısa rapor ver.",
     keyCredits: (n: number) => `Anahtar · ${n} kredi`,
     toolRows: {
       list_project_types: "Proje tiplerini (id, ad, kategori, açıklama) listeler.",
@@ -49,6 +58,10 @@ const T = {
       export_files: "AGENTS.md, CLAUDE.md, .claude/agents, Cursor kuralları, Copilot talimatları, Task Master PRD'si döner.",
       get_shared_prompt: "/p/… ile paylaşılmış bir prompt'u getirir.",
       refine_prompt: "Claude, prompt'u aynı yapıyı koruyarak daha iyi bir sürüme yazar.",
+      list_my_projects: "Kütüphanendeki kayıtlı projeleri listeler.",
+      get_project_plan: "Projenin planı: sıralı görevler, bağımlılıklar, MVP / v2, tahmini süre ve her görevin durumu.",
+      get_task: "Bir görevin (ya da sıradakinin) hazır promptu, kendi kendini doğrulama listesi ve PR açıklaması.",
+      update_task_status: "Görevi yapılacak / sürüyor / bitti / engelli olarak işaretler; Studio'daki proje alanında görünür.",
     } as Record<string, string>,
     files: "Proje dosyaları (export_files · Pro)",
     filesLead: "Kodlama ajanlarının her oturumda okuduğu dosyalar — fikrinden tek seferde, deponun köküne yazılmaya hazır.",
@@ -114,6 +127,15 @@ const T = {
     needs: "Needs",
     free: "Free",
     keyPro: "Key + Pro",
+    key: "Key · free",
+    agentTitle: "Connect your own agent",
+    agentLead: "Your agent writes the code, Prompter.Monster keeps the plan. The AI cost stays in your tool; no credits are used here.",
+    agentSteps: [
+      ["Save the project", "Create and save your project in the Studio. You see its plan and tasks in the project area."],
+      ["Add your key", "Create an API key and add it to the MCP config in the setup below."],
+      ["Tell your agent", "Give your agent the command below. For each task it takes the prompt, does the work and reports the status."],
+    ],
+    agentPrompt: "Using the prompt-monster tools, take the next task in the plan of my project \"<project name>\" (get_task), set it to doing with update_task_status when you start and to done when every acceptance criterion passes. Then move on to the next task; give me a short report after each one.",
     keyCredits: (n: number) => `Key · ${n} credits`,
     toolRows: {
       list_project_types: "Lists project types (id, name, category, description).",
@@ -123,6 +145,10 @@ const T = {
       export_files: "Returns AGENTS.md, CLAUDE.md, .claude/agents, Cursor rules, Copilot instructions and a Task Master PRD.",
       get_shared_prompt: "Fetches a prompt shared at /p/….",
       refine_prompt: "Claude rewrites the prompt into a better version with the same structure.",
+      list_my_projects: "Lists the projects saved in your library.",
+      get_project_plan: "The project's plan: ordered tasks, dependencies, MVP / v2, estimates and each task's status.",
+      get_task: "The ready prompt for a task (or the next one), a self-check list and a PR description.",
+      update_task_status: "Marks a task todo / doing / done / blocked; shows up in the Studio's project area.",
     } as Record<string, string>,
     files: "Project files (export_files · Pro)",
     filesLead: "The files coding agents read every session — generated from your idea in one go, ready to write to the repo root.",
@@ -171,7 +197,7 @@ const T = {
   },
 } as const;
 
-const TOOL_ORDER: [string, "free" | "keyPro" | "credits"][] = [
+const TOOL_ORDER: [string, "free" | "keyPro" | "credits" | "key"][] = [
   ["generate_build_prompt", "free"],
   ["list_project_types", "free"],
   ["get_type_preset", "free"],
@@ -179,6 +205,10 @@ const TOOL_ORDER: [string, "free" | "keyPro" | "credits"][] = [
   ["export_files", "keyPro"],
   ["get_shared_prompt", "free"],
   ["refine_prompt", "credits"],
+  ["list_my_projects", "key"],
+  ["get_project_plan", "key"],
+  ["get_task", "key"],
+  ["update_task_status", "key"],
 ];
 
 export async function DevelopersView({ locale }: { locale: Locale }) {
@@ -234,6 +264,21 @@ export async function DevelopersView({ locale }: { locale: Locale }) {
           </ol>
         </section>
 
+        <section id="agent" className="mt-12 scroll-mt-20">
+          <h2 className="text-xl md:text-2xl font-bold tracking-tight">{t.agentTitle}</h2>
+          <p className="mt-2 text-[14px] text-zinc-400 max-w-[720px]">{t.agentLead}</p>
+          <ol className="mt-4 grid md:grid-cols-3 gap-3">
+            {t.agentSteps.map(([title, body], i) => (
+              <li key={title} className="rounded-2xl bg-ink-900 border border-ink-600 p-5">
+                <div className="w-7 h-7 rounded-lg bg-violet text-white text-[13px] font-black grid place-items-center">{i + 1}</div>
+                <h3 className="mt-3 text-[14.5px] font-bold">{title}</h3>
+                <p className="mt-1.5 text-[13px] text-zinc-400 leading-relaxed">{body}</p>
+              </li>
+            ))}
+          </ol>
+          <pre className="mt-3 rounded-xl bg-ink-900 border border-ink-600 p-4 text-[12.5px] text-zinc-200 whitespace-pre-wrap">{t.agentPrompt}</pre>
+        </section>
+
         <section className="mt-12">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2 mb-4">
             <h2 className="text-xl md:text-2xl font-bold tracking-tight flex items-center gap-2">
@@ -266,7 +311,7 @@ export async function DevelopersView({ locale }: { locale: Locale }) {
                     </td>
                     <td className="px-4 py-3 text-zinc-300 hidden sm:table-cell">{t.toolRows[name]}</td>
                     <td className="px-4 py-3 text-zinc-400 whitespace-nowrap text-[12px]">
-                      {need === "free" ? t.free : need === "keyPro" ? t.keyPro : t.keyCredits(nums.refine)}
+                      {need === "free" ? t.free : need === "keyPro" ? t.keyPro : need === "key" ? t.key : t.keyCredits(nums.refine)}
                     </td>
                   </tr>
                 ))}

@@ -29,7 +29,7 @@ export const FIELD_GUIDE_EN: FieldGuide[] = [
     field: "Description",
     step: 1,
     what: "Your product vision: the text that architecture, PRD and design decisions are built on.",
-    how: "100–200 words, in this order: who the user is, how they solve the problem today, what the product does, what's IN and what's OUT of v1, and how you'll measure success. The 'Enhance' button tightens it up with Claude, but write it in your own words first.",
+    how: "100–200 words, in this order: who the user is, how they solve the problem today, what the product does, what's IN and what's OUT of v1, and how you'll measure success. Once the AI buttons open, 'Enhance' tightens it up; write it in your own words first.",
     good: "The landlord adds a tenant and uploads the lease; every month the system sends a reminder, collects rent through a Stripe payment link and drafts a late notice automatically when a payment is overdue. No accounting integration in v1…",
     bad: "It'll be a modern, fast and user-friendly platform. It will do everything.",
   },

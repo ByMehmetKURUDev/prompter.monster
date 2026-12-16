@@ -5,14 +5,11 @@ import { CREATOR_LD } from "@/lib/credits";
 import { lhref, type Locale } from "@/lib/i18n";
 import { chainSteps } from "@/lib/prompt";
 import { pagesByCategory } from "@/lib/seo";
-import { DEFAULT_PUBLIC } from "@/lib/settings";
 import { DeveloperCredit } from "./DeveloperCredit";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { LegalLinks } from "./LegalLinks";
 import { StarterKitsSection } from "./StarterKitsSection";
 import { UsageStatsSection } from "./UsageStatsSection";
-
-const D = DEFAULT_PUBLIC();
 
 const COPY = {
   tr: {
@@ -26,8 +23,8 @@ const COPY = {
     stats: ["28 proje tipi", "18 uzman canavar", "8 ödeme sistemi (Stripe, Iyzico, PayTR…)", `${FORMATS.length} çıktı formatı`],
     howTitle: "4 adım, 1 mega prompt",
     steps: [
-      { t: "Fikir & Vizyon", d: "Ad, pitch, hedef kitle, rakipler, USP. Claude ile 'Enhance'." },
-      { t: "Teknoloji & Mimari", d: "7 katmanda stack seçimi; proje tipine göre AI önerisi." },
+      { t: "Fikir & Vizyon", d: "Ad, pitch, hedef kitle, rakipler, USP. Girdi Koçu eksikleri gösterir." },
+      { t: "Teknoloji & Mimari", d: "7 katmanda stack seçimi; her proje tipinin önerisi hazır gelir." },
       { t: "Özellikler & Ödeme", d: "30+ özellik, 8 ödeme sağlayıcı, KVKK/GDPR uyumu." },
       { t: "Uzmanlar & Üret", d: "3-5 uzman seç, format seç, canavarı serbest bırak." },
     ],
@@ -43,8 +40,8 @@ const COPY = {
     perMonth: "/ay",
     yearly: "veya $290/yıl",
     popular: "POPÜLER",
-    free: [`Günde ${D.free_credits_per_day} AI kredisi`, "3 uzman persona", "Markdown + Claude XML", "Proje kütüphanesi"],
-    pro: [`Ayda ${D.pro_credits_per_month.toLocaleString("tr-TR")} AI kredisi (Claude Sonnet 5)`, "18 uzman + Mega Chain", "5 çıktı formatı + .cursorrules / CLAUDE.md", "Proje kütüphanesi ve versiyon geçmişi", "Paylaşılabilir prompt sayfası", "Öncelikli destek"],
+    free: ["Sınırsız prompt üretimi", "3 uzman persona", "Markdown + Claude XML", "Proje kütüphanesi"],
+    pro: ["18 uzman + Mega Chain", "5 çıktı formatı + .cursorrules / CLAUDE.md", "Kodlama ajanı dosyaları (AGENTS.md, alt ajanlar)", "Proje kütüphanesi ve versiyon geçmişi", "Paylaşılabilir prompt sayfası", "Öncelikli destek"],
     freeCta: "Ücretsiz başla",
     proCta: "Pro'ya geç →",
   },
@@ -59,8 +56,8 @@ const COPY = {
     stats: ["28 project types", "18 expert monsters", "8 payment providers (Stripe, Paddle, Lemon Squeezy…)", `${FORMATS.length} output formats`],
     howTitle: "4 steps, 1 mega prompt",
     steps: [
-      { t: "Idea & vision", d: "Name, pitch, audience, competitors, USP. 'Enhance' it with Claude." },
-      { t: "Tech & architecture", d: "Pick your stack across 7 layers; AI suggestions per project type." },
+      { t: "Idea & vision", d: "Name, pitch, audience, competitors, USP. The Input Coach shows what's missing." },
+      { t: "Tech & architecture", d: "Pick your stack across 7 layers; every project type comes with a recommendation." },
       { t: "Features & payments", d: "30+ features, 8 payment providers, GDPR/KVKK compliance." },
       { t: "Experts & generate", d: "Pick 3–5 experts and a format, then unleash the monster." },
     ],
@@ -76,8 +73,8 @@ const COPY = {
     perMonth: "/mo",
     yearly: "or $290/year",
     popular: "POPULAR",
-    free: [`${D.free_credits_per_day} AI credits a day`, "3 expert personas", "Markdown + Claude XML", "Project library"],
-    pro: [`${D.pro_credits_per_month.toLocaleString("en-US")} AI credits a month (Claude Sonnet 5)`, "18 experts + Mega Chain", "5 output formats + .cursorrules / CLAUDE.md", "Project library and version history", "Shareable prompt pages", "Priority support"],
+    free: ["Unlimited prompt generation", "3 expert personas", "Markdown + Claude XML", "Project library"],
+    pro: ["18 experts + Mega Chain", "5 output formats + .cursorrules / CLAUDE.md", "Coding agent files (AGENTS.md, subagents)", "Project library and version history", "Shareable prompt pages", "Priority support"],
     freeCta: "Start free",
     proCta: "Go Pro →",
   },

@@ -1,14 +1,19 @@
 "use client";
 
 import { ChevronRight, History, Share2 } from "lucide-react";
+import dynamic from "next/dynamic";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocale } from "@/components/site/LocaleProvider";
-import { EXPERTS } from "@/lib/data";
+import { DEFAULT_STATE, DEFAULT_STATE_EN, EXPERTS, PROJECT_CATEGORIES, TEMPLATES } from "@/lib/data";
 import type { MeResponse } from "@/lib/db";
 import { ApiError, type CreditInfo, enhanceDescription, refinePrompt, suggestStack } from "@/lib/client";
+import { BYOK_EVENT, loadByok, providerInfo } from "@/lib/byok";
 import { lhref, type Locale } from "@/lib/i18n";
+import { coachBand, coachInput } from "@/lib/input-coach";
+import type { PaletteItem } from "@/lib/palette";
 import { type PlanId, limitsFor } from "@/lib/plans";
-import { projectTypeName, qualityScore, setPromptEngine, type PromptEngine } from "@/lib/prompt-shared";
+import { projectTypeName, setPromptEngine, type PromptEngine } from "@/lib/prompt-shared";
 import type { StudioText } from "@/lib/studio-i18n";
 import { track } from "@/lib/track";
 import { presetPatch, quickStartState, stackPatch } from "@/lib/type-presets";
@@ -29,6 +34,18 @@ import { useStudio } from "./useStudio";
 import { useT } from "./useT";
 
 type VersionRow = { id: string; version: number; format: string; lang: string; experts: string[]; created_at: string };
+
+/** The command palette is fetched on first use, or as soon as the pointer or the keyboard reaches the search button. */
+const CommandPalette = dynamic(() => import("./CommandPalette").then((m) => m.CommandPalette), { ssr: false });
+const preloadPalette = () => void import("./CommandPalette").catch(() => {});
+const AiConnect = dynamic(() => import("./AiConnect"), { ssr: false });
+const ProjectSpace = dynamic(() => import("./ProjectSpace"), { ssr: false });
+
+/** "FİKİR & VİZYON" → "Fikir & vizyon" (the step titles are capitals in the step bar, not in a list). */
+function sentenceCase(text: string, locale: Locale): string {
+  const lower = text.toLocaleLowerCase(locale);
+  return lower.charAt(0).toLocaleUpperCase(locale) + lower.slice(1);
+}
 
 /**
  * Toast for a failed /api/projects or /api/share call. Those routes answer in Turkish only, so English pages
@@ -77,8 +94,12 @@ type SaveResult = { id: string; version: number | null } | null;
 
 export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: string }) {
   const locale = useLocale();
-  const t = useT().studio;
+  const tt = useT();
+  const t = tt.studio;
+  const router = useRouter();
   const pricing = lhref("/pricing", locale);
+  /** Toast button next to an upgrade hint: the plans page (instead of a bare "/pricing" in the text). */
+  const seePlans = useMemo<ToastAction>(() => ({ label: t.seePlans, href: pricing }), [t, pricing]);
   const { state: s, patch, toggle, reset, setArray, load, hydrated } = useStudio();
   // Only the user's own edits start an autosave — not a loaded project, a fork, a quick start or the Free-plan trim.
   const editedRef = useRef(false);
@@ -96,7 +117,28 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   }, [setArray]);
   // Admin-managed experts / project types; URL actions (?type=, ?project=) wait for it so custom types resolve.
   const catalog = useCatalog();
-  const [navTab, setNavTab] = useState("Studio");
+  // Below 1024 px the side menu is a drawer; the command palette opens from the search button or with Ctrl/⌘ K.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const [aiConnectOpen, setAiConnectOpen] = useState(false);
+  const [view, setView] = useState<"build" | "project">("build");
+  /** Provider label of the user's own AI key (kept in this browser only), null when none is connected. */
+  const [ownKey, setOwnKey] = useState<string | null>(null);
+  useEffect(() => {
+    const sync = () => {
+      const c = loadByok();
+      setOwnKey(c ? providerInfo(c.provider).label.replace(/ \(.*\)$/, "") : null);
+    };
+    sync();
+    window.addEventListener(BYOK_EVENT, sync);
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(BYOK_EVENT, sync);
+      window.removeEventListener("storage", sync);
+    };
+  }, []);
+  const closePalette = useCallback(() => setPaletteOpen(false), []);
   const [toast, setToast] = useState<string | null>(null);
   const [toastAction, setToastAction] = useState<ToastAction | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -147,7 +189,11 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   // until then, and nothing that is built from them is shown yet.
   const { lib } = usePromptLib();
 
-  const quality = useMemo(() => qualityScore(s), [s]);
+  // The Studio's one quality score (Input Coach, all four steps): the coach card, the step bar, step 4 and the
+  // output panel show this number.
+  const coach = useMemo(() => coachInput(s), [s]);
+  const quality = coach.score;
+  const band = coachBand(quality);
   const tokens = useMemo(() => (lib ? lib.estimateTokens(s) : null), [s, engine, lib]); // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Shows a toast; a newer toast replaces the previous one (and its timer). `action` adds a button, e.g. Undo. */
@@ -249,7 +295,9 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
     if (!limits.formats.includes(s.format)) fixes.format = "Claude XML";
     if (Object.keys(fixes).length) {
       patch(fixes);
-      if (Date.now() > quietTrimUntil.current) say(`${t.freeTrimmed(limits.experts, limits.formats.length)} ${t.upgradeHint(pricing)}`, 5000);
+      // The untouched sample project of a first visit is trimmed quietly: its experts were not the visitor's choice.
+      const untouched = snap(s) === snap(locale === "en" ? DEFAULT_STATE_EN : DEFAULT_STATE);
+      if (!untouched && Date.now() > quietTrimUntil.current) say(`${t.freeTrimmed(limits.experts, limits.formats.length)} ${t.upgradeHint}`, 6000, seePlans);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated, me, plan, s.experts.length, s.format]);
@@ -258,24 +306,25 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   const toggleExpert = useCallback(
     (id: string) => {
       if (!s.experts.includes(id) && s.experts.length >= limits.experts) {
-        say(plan === "pro" ? t.maxExperts(limits.experts) : `${t.freeMaxExperts(limits.experts)} ${t.upgradeHint(pricing)}`, 4500);
+        if (plan === "pro") say(t.maxExperts(limits.experts), 4500);
+        else say(`${t.freeMaxExperts(limits.experts)} ${t.upgradeHint}`, 6000, seePlans);
         return;
       }
       uToggle("experts", id);
     },
-    [s.experts, limits.experts, plan, say, uToggle, t, pricing],
+    [s.experts, limits.experts, plan, say, uToggle, t, seePlans],
   );
 
   /** Format change with the plan gate applied. */
   const setFormat = useCallback(
     (format: StudioState["format"]) => {
       if (!limits.formats.includes(format)) {
-        say(`${t.formatProOnly(format)} ${t.upgradeHint(pricing)}`, 4500);
+        say(`${t.formatProOnly(format)} ${t.upgradeHint}`, 6000, seePlans);
         return;
       }
       uPatch({ format });
     },
-    [limits.formats, uPatch, say, t, pricing],
+    [limits.formats, uPatch, say, t, seePlans],
   );
 
   /* ---- Saving: one queue for manual saves, versions (generate) and autosave, so saves never race. ---- */
@@ -536,7 +585,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
     [load, say, t, switchContext],
   );
 
-  // ?project=<id>&version=<n>  |  ?new=1  |  ?fork=<slug>  |  ?teamProject=<id>  |  ?type=<projectType> (from /prompt/[slug])
+  // ?project=<id>&version=<n>  |  ?new=1  |  ?fork=<slug>  |  ?teamProject=<id>  |  ?type=<projectType> (from /prompt/[slug])  |  ?template=<id> (from /templates/[id])
   useEffect(() => {
     if (!hydrated || !catalog.ready) return;
     const sp = new URLSearchParams(window.location.search);
@@ -546,8 +595,15 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
     const teamProject = sp.get("teamProject");
     const type = sp.get("type");
     const preset = type ? quickStartState(type, locale === "en" ? "EN" : "TR") : null;
+    const template = sp.get("template");
     if (id) loadProject(id, Number.isFinite(v) && v > 0 ? v : null);
     else if (fork) forkShared(fork);
+    else if (template && TEMPLATES.some((x) => x.id === template)) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("template");
+      window.history.replaceState(null, "", url.toString());
+      void actionsRef.current.onTemplate(template);
+    }
     else if (teamProject) copyTeamProject(teamProject);
     else if (preset) {
       switchContext(null, false);
@@ -693,7 +749,16 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   );
 
   /* ---- AI actions ---- */
+  // The AI buttons work with the user's own key (BYOK, no credits) or with our AI once /api/me says it is on.
+  // Until then they are marked "soon" and a click opens the AI connection dialog instead of calling.
+  const serverAi = me?.ai === true;
+  const aiOn = serverAi || ownKey !== null;
+
   const enhance = async () => {
+    if (!aiOn) {
+      setAiConnectOpen(true);
+      return;
+    }
     if (enhancing) return;
     setEnhancing(true);
     try {
@@ -709,6 +774,10 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   };
 
   const suggest = async () => {
+    if (!aiOn) {
+      setAiConnectOpen(true);
+      return;
+    }
     if (suggesting) return;
     setSuggesting(true);
     try {
@@ -730,6 +799,10 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   };
 
   const refine = async (expertId: string) => {
+    if (!aiOn) {
+      setAiConnectOpen(true);
+      return;
+    }
     if (refining || !lib) return; // the button is part of the output, which is only there once the engines are
     const e = EXPERTS.find((x) => x.id === expertId);
     if (!e) return;
@@ -831,17 +904,144 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
     say(t.newProject(projectTypeName(fresh?.projectType ?? stateRef.current.projectType)), 5000);
   };
 
-  const onTemplate = (name: string) => {
-    uPatch({ name: name.replace(" Clone", ""), pitch: `${name} — ${s.pitch || t.templatePitch}`, step: 1 });
-    say(t.templateApplied(name));
-  };
-
-  const onNavTab = (tab: string) => {
-    setNavTab(tab);
-    say(tab === "Studio" ? t.studioActive : t.comingSoon(tab));
+  /**
+   * A ready-made project (side menu or palette): its idea text, stack, features and experts are loaded from
+   * templates.ts, fetched on first use. An unsaved draft is replaced in place and Undo puts it back; a saved project
+   * is never overwritten: the template opens as a new project and Undo reopens the saved one.
+   */
+  const onTemplate = async (id: string) => {
+    const ref = TEMPLATES.find((x) => x.id === id);
+    if (!ref) return;
+    const lang = locale === "en" ? "EN" : "TR";
+    let next: Partial<StudioState> | null = null;
+    try {
+      next = (await import("@/lib/templates")).templatePatch(id, lang);
+    } catch {
+      next = null;
+    }
+    if (!next) {
+      say(t.templateFailed, 4000);
+      return;
+    }
+    const cur = stateRef.current;
+    const savedId = projectIdRef.current;
+    quietTrimUntil.current = Date.now() + 8000; // the Free-plan trim that may follow needs no second toast
+    let undo: () => void;
+    if (savedId) {
+      const base = quickStartState(ref.type, lang) ?? cur;
+      switchContext(null, false);
+      load({ ...base, ...next, lang: cur.lang, format: cur.format, step: 1 });
+      setReleased(false);
+      setRefined({});
+      setVersions([]);
+      setActiveVersion(null);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("project");
+      url.searchParams.delete("version");
+      window.history.replaceState(null, "", url.toString());
+      undo = () => void loadProject(savedId);
+    } else {
+      const before = Object.fromEntries((Object.keys(next) as (keyof StudioState)[]).map((k) => [k, cur[k]])) as Partial<StudioState>;
+      uPatch({ ...next, step: 1 });
+      undo = () => {
+        quietTrimUntil.current = Date.now() + 8000;
+        uPatch({ ...before, step: cur.step });
+        say(t.undone);
+      };
+    }
+    setAiPicks(null);
+    setAiWhy("");
+    window.scrollTo({ top: 0 });
+    track("quick_start", { project_type: ref.type, source: "template", template: id });
+    say(t.templateApplied(locale === "en" ? ref.en : ref.tr), 9000, { label: t.undo, run: undo });
   };
 
   const setStep = (n: 1 | 2 | 3 | 4) => patch({ step: n });
+  /** From a link further down the page (Input Coach, step 4): the step opens at its top. */
+  const goToStep = (n: 1 | 2 | 3 | 4) => {
+    patch({ step: n });
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  /** The quality meter in the step bar opens the Input Coach, where the score is broken down. */
+  const openCoach = () => {
+    patch({ step: 1 });
+    window.setTimeout(() => document.getElementById("input-coach")?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
+  };
+
+  // Latest actions for the palette, whose item list is built once per language and catalog.
+  const actionsRef = useRef({ applyType, onNew, onTemplate, save });
+  actionsRef.current = { applyType, onNew, onTemplate, save };
+
+  const typeIds = new Set(PROJECT_CATEGORIES.flatMap((c) => c.items.map((p) => p.id)));
+  /** The top bar's pages and a few more: the drawer lists them below 1024 px, the palette always. */
+  const pages = useMemo(() => {
+    const P = tt.palette.pages;
+    const list = [
+      { id: "prompts", href: lhref("/prompt", locale), label: P.prompts },
+      { id: "explore", href: lhref("/explore", locale), label: P.explore },
+      { id: "guide", href: lhref("/docs", locale), label: P.guide },
+      { id: "pricing", href: lhref("/pricing", locale), label: P.pricing },
+      { id: "whatsNew", href: lhref("/changelog", locale), label: P.whatsNew },
+      { id: "extensions", href: lhref("/extensions", locale), label: P.extensions },
+    ];
+    if (signedIn) list.push({ id: "library", href: lhref("/library", locale), label: P.library }, { id: "account", href: lhref("/account", locale), label: P.account });
+    return list;
+  }, [tt, locale, signedIn]);
+
+  const paletteItems = useMemo<PaletteItem[]>(() => {
+    const P = tt.palette;
+    const steps = ([1, 2, 3, 4] as const).map((n) => ({
+      id: `step-${n}`,
+      group: "steps" as const,
+      label: P.step(n, sentenceCase(tt.stepBar.steps[n - 1], locale)),
+      run: () => {
+        patch({ step: n });
+        window.scrollTo({ top: 0 });
+      },
+    }));
+    const types = PROJECT_CATEGORIES.flatMap((c) =>
+      c.items.map((p) => ({ id: `type-${p.id}`, group: "types" as const, label: p.name, keywords: c.cat, icon: p.icon, run: () => actionsRef.current.applyType(p.id) })),
+    );
+    const templates = TEMPLATES.filter((tpl) => typeIds.has(tpl.type)).map((tpl) => ({
+      id: `template-${tpl.id}`,
+      group: "templates" as const,
+      label: locale === "en" ? tpl.en : tpl.tr,
+      keywords: `${tpl.tr} ${tpl.en}`,
+      icon: "📦",
+      run: () => void actionsRef.current.onTemplate(tpl.id),
+    }));
+    return [
+      { id: "new", group: "actions", label: P.newProject, icon: "➕", run: () => actionsRef.current.onNew() },
+      { id: "save", group: "actions", label: P.save, icon: "💾", run: () => void actionsRef.current.save(false) },
+      { id: "ai", group: "actions", label: P.aiConnect, icon: "✨", keywords: "AI API key anahtar ajan agent MCP BYOK", run: () => setAiConnectOpen(true) },
+      { id: "project-space", group: "actions", label: P.projectSpace, icon: "🗺️", keywords: "plan görev task gantt mimari architecture maliyet cost teklif proposal KVKK roadmap", run: () => setView("project") },
+      ...steps,
+      ...types,
+      ...templates,
+      ...pages.map((pg) => ({ id: `page-${pg.id}`, group: "pages" as const, label: pg.label, icon: "↗", run: () => router.push(pg.href) })),
+    ];
+    // typeIds and the categories change with the admin catalog (catalog.ready).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tt, locale, pages, patch, router, catalog.ready]);
+
+  const openPalette = useCallback(() => {
+    preloadPalette();
+    setMenuOpen(false);
+    setPaletteOpen(true);
+  }, []);
+
+  // Ctrl K (⌘K on a Mac) opens and closes the palette from anywhere in the Studio.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey || e.key.toLowerCase() !== "k") return;
+      e.preventDefault();
+      preloadPalette();
+      setMenuOpen(false);
+      setPaletteOpen((o) => !o);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   const clearRefined = useCallback((id: string) => {
     setRefined((prev) => {
@@ -864,26 +1064,72 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
 
   return (
     <div className="min-h-screen bg-ink-950 text-zinc-100">
-      <Nav active={navTab} onTab={onNavTab} me={me} onSave={() => save(false)} saving={saving} dirty={dirty} autosave={autosave} />
+      <Nav
+        me={me}
+        onSave={() => save(false)}
+        saving={saving}
+        dirty={dirty}
+        autosave={autosave}
+        onMenu={() => setMenuOpen(true)}
+        menuOpen={menuOpen}
+        onSearch={openPalette}
+        onSearchIntent={preloadPalette}
+        news={version}
+      />
       <Toast message={toast} action={toastAction} />
+      {paletteOpen && <CommandPalette open onClose={closePalette} items={paletteItems} />}
+      {aiConnectOpen && <AiConnect locale={locale === "en" ? "en" : "tr"} serverAi={serverAi} onClose={() => setAiConnectOpen(false)} onChange={(on) => say(on ? t.aiConnected : t.aiDisconnected)} />}
 
       <div className="flex">
         <Sidebar
           projectType={s.projectType}
-          onProjectType={applyType}
-          onNew={onNew}
-          onTemplate={onTemplate}
+          onProjectType={(id) => {
+            closeMenu();
+            applyType(id);
+          }}
+          onNew={() => {
+            closeMenu();
+            onNew();
+          }}
+          onTemplate={(id) => {
+            closeMenu();
+            void onTemplate(id);
+          }}
           usedToday={usage.used}
           dailyLimit={usage.limit}
           monthUsed={usage.monthUsed ?? null}
           monthLimit={usage.monthLimit ?? null}
           signedIn={Boolean(me?.user)}
           plan={me?.plan ?? null}
+          open={menuOpen}
+          onClose={closeMenu}
+          aiOn={aiOn}
+          ownKey={ownKey}
+          onAiConnect={() => {
+            closeMenu();
+            setAiConnectOpen(true);
+          }}
+          links={pages}
         />
 
         <main className="flex-1 min-w-0 bg-ink-950">
           <h1 className="sr-only">Prompter.Monster Studio</h1>
-          <StepBar step={s.step} onStep={setStep} quality={quality} />
+          <div className="px-4 lg:px-8 pt-4 flex items-center gap-1" role="tablist" aria-label={t.viewProject}>
+            {(["build", "project"] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                role="tab"
+                aria-selected={view === v}
+                data-pm={`view-${v}`}
+                onClick={() => setView(v)}
+                className={cx("h-8 px-3 rounded-full text-[12px] font-semibold border", view === v ? "bg-white text-black border-white" : "bg-ink-800 border-ink-600 text-zinc-400 hover:text-white")}
+              >
+                {v === "build" ? t.viewBuild : t.viewProject}
+              </button>
+            ))}
+          </div>
+          {view === "build" && <StepBar step={s.step} onStep={setStep} quality={quality} band={band} onQuality={openCoach} />}
 
           {projectId && versions.length > 0 && (
             <div className="px-4 lg:px-8 pt-4 flex items-center gap-2 flex-wrap text-[11px]">
@@ -918,14 +1164,47 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
             </div>
           )}
 
-          <div className="px-4 lg:px-8 py-6 max-w-[900px]">
+          {view === "project" && (
+            <div className="px-4 lg:px-8 py-6 max-w-[1100px]">
+              <ProjectSpace s={s} locale={locale === "en" ? "en" : "tr"} projectId={projectId} signedIn={signedIn} versions={versions} />
+            </div>
+          )}
+          <div className={cx("px-4 lg:px-8 py-6 max-w-[900px]", view === "project" && "hidden")}>
             {s.step === 1 && (
-              <Step1Idea s={s} patch={uPatch} onProjectType={applyType} toggle={uToggle} onEnhance={enhance} enhancing={enhancing} cost={costs.enhance} onNotify={say} />
+              <Step1Idea
+                s={s}
+                patch={uPatch}
+                onProjectType={applyType}
+                toggle={uToggle}
+                onEnhance={enhance}
+                enhancing={enhancing}
+                cost={costs.enhance}
+                onNotify={say}
+                coach={coach}
+                onStep={goToStep}
+                aiOn={aiOn}
+                soonLabel={t.aiSoon}
+              />
             )}
-            {s.step === 2 && <Step2Stack s={s} toggle={toggleStack} onSuggest={suggest} suggesting={suggesting} aiPicks={aiPicks} aiWhy={aiWhy} cost={costs.suggest} />}
+            {s.step === 2 && (
+              <Step2Stack s={s} toggle={toggleStack} onSuggest={suggest} suggesting={suggesting} aiPicks={aiPicks} aiWhy={aiWhy} cost={costs.suggest} aiOn={aiOn} soonLabel={t.aiSoon} />
+            )}
             {s.step === 3 && <Step3Features s={s} toggle={uToggle} />}
             {s.step === 4 && (
-              <Step4Experts s={s} onToggleExpert={toggleExpert} onFormat={setFormat} patch={uPatch} onGenerate={generate} generating={generating} tokens={tokens} plan={plan} limits={limits} />
+              <Step4Experts
+                s={s}
+                onToggleExpert={toggleExpert}
+                onFormat={setFormat}
+                patch={uPatch}
+                onGenerate={generate}
+                generating={generating}
+                tokens={tokens}
+                plan={plan}
+                limits={limits}
+                quality={quality}
+                qualityBand={tt.coach.bands[band]}
+                onStep={goToStep}
+              />
             )}
 
             <div className="mt-8 flex items-center justify-between border-t border-ink-600 pt-6">
@@ -959,6 +1238,8 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
                 tab={outTab}
                 onTab={setOutTab}
                 quality={quality}
+                band={band}
+                aiOn={aiOn}
                 tokens={tokens}
                 onReset={() => {
                   setReleased(false);
@@ -988,6 +1269,8 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
             tab={outTab}
             onTab={setOutTab}
             quality={quality}
+            band={band}
+            aiOn={aiOn}
             tokens={tokens}
             onReset={() => {
               setReleased(false);

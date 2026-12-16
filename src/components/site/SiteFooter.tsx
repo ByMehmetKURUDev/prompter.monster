@@ -5,8 +5,8 @@ import { DeveloperCredit } from "./DeveloperCredit";
 import { LegalLinks } from "./LegalLinks";
 
 const LINKS = {
-  tr: { prompts: "Proje tipine göre build prompt'lar", explore: "Keşfet", guide: "Rehber", api: "API ve MCP", extensions: "Eklentiler", changelog: "Yenilikler" },
-  en: { prompts: "Build prompts by project type", explore: "Explore", guide: "Guide", api: "API & MCP", extensions: "Extensions", changelog: "What's new" },
+  tr: { prompts: "Proje tipine göre build prompt'lar", explore: "Keşfet", templates: "Hazır şablonlar", guide: "Rehber", api: "API ve MCP", extensions: "Eklentiler", changelog: "Yenilikler" },
+  en: { prompts: "Build prompts by project type", explore: "Explore", templates: "Templates", guide: "Guide", api: "API & MCP", extensions: "Extensions", changelog: "What's new" },
 } as const;
 
 /** Footer of the public pages (PublicShell). Server-safe, no hooks. The home page, the Studio and shared prompt pages have their own footers. */
@@ -15,6 +15,7 @@ export function SiteFooter({ locale = "tr" }: { locale?: Locale }) {
   const items: [string, string][] = [
     ["/prompt", n.prompts],
     ["/explore", n.explore],
+    ["/templates", n.templates],
     ["/docs", n.guide],
     ["/developers", n.api],
     ["/extensions", n.extensions],

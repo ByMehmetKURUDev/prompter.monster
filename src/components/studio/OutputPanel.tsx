@@ -9,9 +9,10 @@ import { lhref } from "@/lib/i18n";
 import { promptEngine, sectionHeadings, slugify } from "@/lib/prompt-shared";
 import { copyText, downloadBytes, downloadText } from "@/lib/client";
 import { zipFiles } from "@/lib/zip";
+import type { CoachBand } from "@/lib/input-coach";
 import { PRO_EXPORTS, type PlanId, type PlanLimits } from "@/lib/plans";
 import type { StudioState, TeamRules } from "@/lib/types";
-import { Spinner, cx } from "./ui";
+import { Spinner, type ToastAction, cx } from "./ui";
 import { loadPromptLib, usePromptLib } from "./usePromptLib";
 import { useT } from "./useT";
 
@@ -65,6 +66,8 @@ export function OutputPanel({
   tab,
   onTab,
   quality,
+  band,
+  aiOn = true,
   tokens,
   onReset,
   onRefine,
@@ -82,7 +85,11 @@ export function OutputPanel({
   released: boolean;
   tab: string;
   onTab: (t: string) => void;
+  /** The Input Coach score (0–100) and its band: the same number the step bar and step 4 show. */
   quality: number;
+  band: CoachBand;
+  /** false while the AI buttons cannot work: Refine is marked "soon" (a click explains instead of calling). */
+  aiOn?: boolean;
   /** null until the prompt engines have loaded (a moment after the page). */
   tokens: number | null;
   onReset: () => void;
@@ -92,7 +99,8 @@ export function OutputPanel({
   refineCost?: number;
   refined: Record<string, string>;
   onClearRefined: (expertId: string) => void;
-  toast: (m: string) => void;
+  /** The Studio toast; an upgrade hint carries a "see plans" button. */
+  toast: (m: string, ms?: number, action?: ToastAction | null) => void;
   plan: PlanId;
   limits: PlanLimits;
   /** The signed-in user's active team conventions (0021), whether or not this project uses them. */
@@ -101,8 +109,11 @@ export function OutputPanel({
 }) {
   const [copied, setCopied] = useState<string | null>(null);
   const locale = useLocale();
-  const t = useT().output;
+  const tt = useT();
+  const t = tt.output;
   const pricing = lhref("/pricing", locale);
+  const seePlans: ToastAction = { label: t.seePlans, href: pricing };
+  const tone = band === "excellent" || band === "good" ? "lime" : band === "fair" ? "amber" : "low";
   // The engines build everything below the stats; they load a moment after the page, so `lib` starts out null.
   const { lib, failed } = usePromptLib();
 
@@ -131,7 +142,7 @@ export function OutputPanel({
 
   const doExport = (id: (typeof EXPORT_TARGETS)[number]["id"]) => {
     if (PRO_EXPORTS.has(id) && !limits.builders) {
-      toast(t.exportProOnly(pricing));
+      toast(t.exportProOnly, 6000, seePlans);
       return;
     }
     if (!lib) return;
@@ -149,7 +160,7 @@ export function OutputPanel({
   /** Pro: project files for coding agents — one row, a folder (as .zip) or everything (.zip). */
   const exportProjectFiles = (id: string | "all") => {
     if (!limits.builders) {
-      toast(t.exportProOnly(pricing));
+      toast(t.exportProOnly, 6000, seePlans);
       return;
     }
     if (!lib) return;
@@ -171,6 +182,24 @@ export function OutputPanel({
     downloadBytes(`${slug}-${id}.zip`, zipFiles(Object.fromEntries(picked)));
   };
 
+  /**
+   * "Hepsini indir": every expert prompt on screen (the refined text where there is one) and, where the plan has the
+   * Mega Chain, the master prompt — one zip, in the chosen format.
+   */
+  const downloadAll = () => {
+    if (!lib) return;
+    const slug = slugify(s.name);
+    const ext = s.format === "Claude XML" ? "xml" : "md";
+    const files: Record<string, string> = {};
+    s.experts.forEach((id, i) => {
+      if (!EXPERTS.some((e) => e.id === id)) return; // hidden in the admin catalog since this project was saved
+      files[`${String(i + 1).padStart(2, "0")}-${id}.${ext}`] = refined[id] ?? lib.buildExpertPrompt(s, id);
+    });
+    if (limits.megaChain) files[`00-master-prompt.${ext}`] = lib.buildMegaPrompt(s);
+    downloadBytes(`${slug}-prompts.zip`, zipFiles(files));
+    toast(t.allZipReady(Object.keys(files).length), 4000);
+  };
+
   return (
     <>
       {/* header + stats */}
@@ -179,7 +208,7 @@ export function OutputPanel({
           <div className="text-[11px] font-bold tracking-widest text-zinc-400">{t.header}</div>
           <div className="flex items-center gap-1.5">
             <span className="w-2 h-2 rounded-full bg-lime animate-pulse" />
-            <span className="text-[10px] text-lime">LIVE</span>
+            <span className="text-[10px] text-lime">{t.live}</span>
           </div>
         </div>
         <div className="grid grid-cols-3 gap-2">
@@ -187,24 +216,35 @@ export function OutputPanel({
             <div className="relative w-10 h-10 shrink-0">
               <svg className="w-10 h-10 -rotate-90" viewBox="0 0 40 40" aria-hidden>
                 <circle cx="20" cy="20" r="16" stroke="#1E1E24" strokeWidth="3" fill="none" />
-                <circle cx="20" cy="20" r="16" stroke="#A3FF12" strokeWidth="3" fill="none" strokeDasharray={`${quality * 1.005} 100`} strokeLinecap="round" />
+                <circle
+                  cx="20"
+                  cy="20"
+                  r="16"
+                  stroke={tone === "lime" ? "#A3FF12" : tone === "amber" ? "#FBBF24" : "#71717A"}
+                  strokeWidth="3"
+                  fill="none"
+                  strokeDasharray={`${quality * 1.005} 100`}
+                  strokeLinecap="round"
+                />
               </svg>
-              <span className="absolute inset-0 grid place-items-center text-[11px] font-bold mono">{quality}</span>
+              <span className="absolute inset-0 grid place-items-center text-[11px] font-bold mono" data-pm="output-quality">
+                {quality}
+              </span>
             </div>
-            <div>
-              <div className="text-[10px] text-zinc-500">QUALITY</div>
-              <div className="text-[11px] font-semibold truncate">{quality >= 90 ? t.excellent : t.good}</div>
+            <div className="min-w-0">
+              <div className="text-[10px] text-zinc-500">{t.statQuality}</div>
+              <div className="text-[11px] font-semibold whitespace-nowrap" title={tt.coach.bands[band]}>{tt.coach.bands[band]}</div>
             </div>
           </div>
           <div className="rounded-xl bg-ink-800 border border-ink-600 p-3">
-            <div className="text-[10px] text-zinc-500">TOKENS</div>
+            <div className="text-[10px] text-zinc-500">{t.statTokens}</div>
             <div className="text-[13px] font-mono font-bold">{tokens === null ? "—" : tokens.toLocaleString(locale === "en" ? "en-US" : "tr-TR")}</div>
             <div className="text-[10px] text-zinc-600">{tokens === null ? "\u00a0" : t.cost((tokens * 0.000003).toFixed(2))}</div>
           </div>
-          <div className="rounded-xl bg-ink-800 border border-ink-600 p-3">
-            <div className="text-[10px] text-zinc-500">OPTIMIZED</div>
-            <div className="text-[11px] font-semibold flex items-center gap-1">
-              <Crown className="w-3 h-3 text-lime" aria-hidden /> {s.format}
+          <div className="rounded-xl bg-ink-800 border border-ink-600 p-3 min-w-0">
+            <div className="text-[10px] text-zinc-500">{t.statFormat}</div>
+            <div className="text-[11px] font-semibold flex items-center gap-1 min-w-0" title={s.format}>
+              <Crown className="w-3 h-3 text-lime shrink-0" aria-hidden /> <span className="truncate">{s.format}</span>
             </div>
             <div className="text-[10px] text-violet-400 mt-1">{s.lang === "TR" ? t.langTR : t.langEN}</div>
           </div>
@@ -271,7 +311,7 @@ export function OutputPanel({
       ) : (
         <>
           {/* tabs */}
-          <div className="flex items-center gap-1 px-2 py-2 border-b border-ink-600 overflow-x-auto scrollbar-none">
+          <div className="flex items-center gap-1 px-2 py-2 border-b border-ink-600 overflow-x-auto scrollbar-none" role="group" aria-label={t.viewsAria} data-pm="output-tabs">
             {s.experts.map((id) => {
               const e = EXPERTS.find((x) => x.id === id);
               if (!e) return null; // expert hidden in the admin catalog since this project was saved
@@ -280,6 +320,8 @@ export function OutputPanel({
                   key={id}
                   type="button"
                   onClick={() => onTab(id)}
+                  aria-pressed={tab === id}
+                  title={e.role}
                   className={cx(
                     "shrink-0 h-8 px-3 rounded-full border text-[11px] font-medium flex items-center gap-1.5",
                     tab === id ? "bg-violet text-white border-violet" : "bg-ink-800 border-ink-600 text-zinc-400",
@@ -294,22 +336,24 @@ export function OutputPanel({
             <button
               type="button"
               onClick={() => onTab("mega")}
+              aria-pressed={tab === "mega"}
               className={cx(
                 "shrink-0 h-8 px-3 rounded-full border text-[11px] font-bold flex items-center gap-1.5",
                 tab === "mega" ? "bg-lime text-black border-lime" : "bg-ink-800 border-ink-600 text-zinc-400",
               )}
             >
-              {limits.megaChain ? <Zap className="w-3 h-3" aria-hidden /> : <Lock className="w-3 h-3" aria-hidden />} MEGA CHAIN
+              {limits.megaChain ? <Zap className="w-3 h-3" aria-hidden /> : <Lock className="w-3 h-3" aria-hidden />} {t.viewMega}
             </button>
             <button
               type="button"
               onClick={() => onTab("export")}
+              aria-pressed={tab === "export"}
               className={cx(
                 "shrink-0 h-8 px-3 rounded-full border text-[11px] font-bold flex items-center gap-1.5",
                 tab === "export" ? "bg-white text-black border-white" : "bg-ink-800 border-ink-600 text-zinc-400",
               )}
             >
-              <Download className="w-3 h-3" aria-hidden /> EXPORT
+              <Download className="w-3 h-3" aria-hidden /> {t.viewExport}
             </button>
           </div>
 
@@ -357,13 +401,13 @@ export function OutputPanel({
                 </div>
                 <div className="rounded-xl bg-ink-800 border border-ink-600 p-3">
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-[11px] font-semibold">MASTER PROMPT (One-Shot)</span>
+                    <span className="text-[11px] font-semibold">{t.masterPrompt}</span>
                     <button
                       type="button"
                       onClick={() => copy(lib.buildMegaPrompt(s), "mega")}
                       className="h-7 px-2.5 rounded-lg bg-ink-600 border border-ink-400 text-[11px] flex items-center gap-1"
                     >
-                      {copied === "mega" ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />} Copy All
+                      {copied === "mega" ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />} {t.copyAll}
                     </button>
                   </div>
                   <div className="mono text-[11px] leading-relaxed text-zinc-400 bg-ink-950 rounded-lg p-3 border border-ink-600 max-h-[300px] overflow-y-auto whitespace-pre-wrap scrollbar-thin">
@@ -388,7 +432,7 @@ export function OutputPanel({
                       className={cx("h-8 px-3 rounded-lg text-[11px] font-bold flex items-center gap-1", PRO_EXPORTS.has(x.id) && !limits.builders ? "bg-ink-950 border border-ink-600 text-zinc-500" : "bg-white text-black")}
                     >
                       {PRO_EXPORTS.has(x.id) && !limits.builders && <Lock className="w-3 h-3" aria-hidden />}
-                      {PRO_EXPORTS.has(x.id) && !limits.builders ? "Pro" : t.download}
+                      {PRO_EXPORTS.has(x.id) && !limits.builders ? t.proOnly : t.download}
                     </button>
                   </div>
                 ))}
@@ -409,7 +453,7 @@ export function OutputPanel({
                       )}
                     >
                       {limits.builders ? <FileArchive className="w-3.5 h-3.5" aria-hidden /> : <Lock className="w-3 h-3" aria-hidden />}
-                      {limits.builders ? t.downloadAllZip : "Pro"}
+                      {limits.builders ? t.downloadAllZip : t.proOnly}
                     </button>
                   </div>
                   <div className="mt-3 divide-y divide-ink-600 rounded-lg border border-ink-600 bg-ink-950">
@@ -455,7 +499,7 @@ export function OutputPanel({
                         type="button"
                         onClick={() => {
                           if (!limits.builders) {
-                            toast(t.buildersProOnly(pricing));
+                            toast(t.buildersProOnly, 6000, seePlans);
                             return;
                           }
                           const fmt = b === "Cursor" || b === "Windsurf" ? "Cursor Rules" : b === "v0" ? "v0" : b === "Lovable" || b === "Bolt" ? "Lovable/Bolt" : "ChatGPT Markdown";
@@ -550,25 +594,38 @@ export function OutputPanel({
                   type="button"
                   onClick={() => onRefine(activeExpert.id)}
                   disabled={refining}
-                  className="w-full h-10 rounded-xl bg-ink-600 border border-ink-400 text-[12px] font-medium flex items-center justify-center gap-2 hover:bg-ink-500 disabled:opacity-60"
+                  data-pm="refine"
+                  className={cx(
+                    "w-full h-10 rounded-xl bg-ink-600 border border-ink-400 text-[12px] font-medium flex items-center justify-center gap-2 hover:bg-ink-500 disabled:opacity-60",
+                    !aiOn && "text-zinc-400",
+                  )}
                 >
-                  {refining ? <Spinner className="w-4 h-4" /> : <Sparkles className="w-4 h-4 text-violet-400" aria-hidden />}
-                  {refining ? t.refining : t.refine(refineCost)}
+                  {refining ? <Spinner className="w-4 h-4" /> : <Sparkles className={cx("w-4 h-4", aiOn ? "text-violet-400" : "text-zinc-500")} aria-hidden />}
+                  {refining ? t.refining : aiOn ? t.refine(refineCost) : t.refineSoon}
+                  {!aiOn && !refining && (
+                    <span className="px-1.5 py-px rounded-full bg-ink-800 border border-ink-400 text-[9px] font-semibold text-zinc-400">{tt.studio.aiSoon}</span>
+                  )}
                 </button>
               </div>
             ) : null}
           </div>
 
-          <div className="p-3 border-t border-ink-600 flex items-center justify-between">
-            <div className="text-[11px] text-zinc-500 flex items-center gap-2">
-              <Users className="w-3 h-3" aria-hidden /> {t.teamActive(s.experts.length)}
+          <div className="p-3 border-t border-ink-600 flex items-center justify-between gap-2">
+            <div className="min-w-0 text-[11px] text-zinc-500 flex items-center gap-2">
+              <Users className="w-3 h-3 shrink-0" aria-hidden /> <span className="truncate">{t.teamActive(s.experts.length)}</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 shrink-0">
               <button type="button" onClick={onReset} className="h-8 px-3 rounded-lg bg-ink-800 border border-ink-600 text-[11px]">
                 {t.reset}
               </button>
-              <button type="button" onClick={() => onTab("export")} className="h-8 px-3 rounded-lg bg-lime text-black text-[11px] font-bold">
-                Export All
+              <button
+                type="button"
+                onClick={downloadAll}
+                title={t.downloadAllTitle}
+                data-pm="download-all"
+                className="h-8 px-3 rounded-lg bg-lime text-black text-[11px] font-bold flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <FileArchive className="w-3.5 h-3.5" aria-hidden /> {t.downloadAll}
               </button>
             </div>
           </div>

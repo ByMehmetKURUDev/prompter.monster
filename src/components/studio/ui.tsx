@@ -1,6 +1,7 @@
 "use client";
 
 import { Check } from "lucide-react";
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 export function cx(...parts: Array<string | false | null | undefined>): string {
@@ -111,24 +112,36 @@ export function Radio({ checked, tone = "lime" }: { checked: boolean; tone?: "li
 
 export interface ToastAction {
   label: string;
-  run: () => void;
+  /** A button that acts in place (e.g. "Undo" after a change that replaced several selections at once). */
+  run?: () => void;
+  /** A link to a page (e.g. the pricing page next to an upgrade hint). */
+  href?: string;
 }
 
-/** `action` adds a button to the toast (e.g. "Undo" after a change that replaced several selections at once). */
+const TOAST_ACTION = "shrink-0 -mr-1.5 h-6 px-2.5 rounded-full bg-white text-black text-[11px] font-bold hover:bg-lime transition flex items-center whitespace-nowrap";
+
+/**
+ * The Studio's one toast. A long message wraps instead of being cut off: `w-max` lets it grow to its text (up to the
+ * max width) even though it is positioned from the middle of the screen.
+ */
 export function Toast({ message, action = null }: { message: string | null; action?: ToastAction | null }) {
   if (!message) return null;
   return (
     <div
       role="status"
-      className="fixed top-[64px] left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-full bg-ink-800 border border-ink-400 text-[12px] text-white shadow-xl flex items-center gap-2 max-w-[92vw]"
+      className="fixed top-[64px] left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-2xl bg-ink-800 border border-ink-400 text-[12px] text-white shadow-xl flex items-center gap-2 w-max max-w-[min(92vw,640px)]"
     >
       <span className="w-2 h-2 rounded-full bg-lime animate-pulse shrink-0" />
-      <span className="truncate">{message}</span>
-      {action && (
-        <button type="button" onClick={action.run} className="shrink-0 -mr-1.5 h-6 px-2.5 rounded-full bg-white text-black text-[11px] font-bold hover:bg-lime transition">
+      <span className="min-w-0 leading-snug">{message}</span>
+      {action?.href ? (
+        <Link href={action.href} className={TOAST_ACTION}>
+          {action.label}
+        </Link>
+      ) : action?.run ? (
+        <button type="button" onClick={action.run} className={TOAST_ACTION}>
           {action.label}
         </button>
-      )}
+      ) : null}
     </div>
   );
 }

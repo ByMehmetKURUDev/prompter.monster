@@ -1,5 +1,7 @@
 "use client";
 
+import { ENHANCE_SYSTEM, REFINE_SYSTEM, SUGGEST_SYSTEM, enhanceUserMessage, parseSuggestion, refineUserMessage, suggestUserMessage } from "./ai-prompts";
+import { ByokError, byokComplete, loadByok } from "./byok";
 import type { StudioState } from "./types";
 
 export class ApiError extends Error {
@@ -67,24 +69,46 @@ async function post<T>(url: string, body: unknown): Promise<T> {
   return (await res.json()) as T;
 }
 
-export function enhanceDescription(s: StudioState) {
-  return post<{ text: string; remaining: number; credits?: CreditInfo }>("/api/enhance", {
-    name: s.name,
-    pitch: s.pitch,
-    description: s.description,
-    projectType: s.projectType,
-    lang: s.lang,
-  });
+/** The message shown when a call with the user's own key fails. */
+function byokMessage(e: unknown): ApiError {
+  const en = uiLocale() === "en";
+  if (e instanceof ByokError) {
+    if (e.kind === "network")
+      return new ApiError("byok_network", en ? "Couldn't reach your AI provider from the browser. Check the address, your connection or the provider's browser access." : "Tarayıcıdan AI sağlayıcına ulaşılamadı. Adresi, bağlantını ya da sağlayıcının tarayıcı erişimini kontrol et.", 0);
+    if (e.kind === "auth") return new ApiError("byok_auth", en ? `Your provider rejected the key: ${e.message}` : `Sağlayıcı anahtarı kabul etmedi: ${e.message}`, 401);
+    if (e.kind === "empty") return new ApiError("byok_empty", en ? "The model returned an empty answer. Try another model." : "Model boş yanıt döndü. Başka bir model dene.", 502);
+    return new ApiError("byok_http", en ? `Provider error: ${e.message}` : `Sağlayıcı hatası: ${e.message}`, 502);
+  }
+  return e instanceof ApiError ? e : new ApiError("byok_error", String((e as Error)?.message ?? e), 0);
 }
 
-export function suggestStack(s: StudioState) {
-  return post<{ picks: Record<string, string[]>; why: string; remaining: number; credits?: CreditInfo }>("/api/suggest", {
-    name: s.name,
-    pitch: s.pitch,
-    description: s.description,
-    projectType: s.projectType,
-    features: s.features,
-  });
+/** Calls go to the user's own provider when they connected one (no credits), otherwise to our AI routes. */
+export const usingOwnKey = (): boolean => loadByok() !== null;
+
+export async function enhanceDescription(s: StudioState): Promise<{ text: string; remaining?: number; credits?: CreditInfo }> {
+  const own = loadByok();
+  const b = { name: s.name, pitch: s.pitch, description: s.description, projectType: s.projectType, lang: s.lang };
+  if (own) {
+    try {
+      return { text: await byokComplete(own, ENHANCE_SYSTEM, enhanceUserMessage(b), { maxTokens: 600 }) };
+    } catch (e) {
+      throw byokMessage(e);
+    }
+  }
+  return post<{ text: string; remaining: number; credits?: CreditInfo }>("/api/enhance", b);
+}
+
+export async function suggestStack(s: StudioState): Promise<{ picks: Record<string, string[]>; why: string; remaining?: number; credits?: CreditInfo }> {
+  const own = loadByok();
+  const b = { name: s.name, pitch: s.pitch, description: s.description, projectType: s.projectType, features: s.features };
+  if (own) {
+    try {
+      return parseSuggestion(await byokComplete(own, SUGGEST_SYSTEM, suggestUserMessage(b), { maxTokens: 700 }));
+    } catch (e) {
+      throw byokMessage(e);
+    }
+  }
+  return post<{ picks: Record<string, string[]>; why: string; remaining: number; credits?: CreditInfo }>("/api/suggest", b);
 }
 
 /** Streams the refined prompt; `onChunk` receives the accumulated text, `onCredits` the meter update. */
@@ -94,6 +118,15 @@ export async function refinePrompt(
   signal?: AbortSignal,
   onCredits?: (c: CreditInfo) => void,
 ): Promise<string> {
+  const own = loadByok();
+  if (own) {
+    try {
+      return await byokComplete(own, REFINE_SYSTEM, refineUserMessage(args), { maxTokens: 8000, onChunk, signal });
+    } catch (e) {
+      if ((e as Error)?.name === "AbortError") throw e;
+      throw byokMessage(e);
+    }
+  }
   const res = await fetch("/api/refine", {
     method: "POST",
     headers: jsonHeaders(),

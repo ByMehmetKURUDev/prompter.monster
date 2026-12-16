@@ -44,8 +44,9 @@ const COPY = {
 
 /**
  * Pro plan call-to-action.
- * - payment provider wired  → "Pro'ya geç" opens the hosted checkout (monthly / yearly)
- * - not wired yet           → "Pro açılınca haber ver" records interest on the profile
+ * - Pro can be bought       → "Pro'ya geç" opens the hosted checkout (monthly / yearly)
+ * - it cannot (no payment provider, or the admin switch "Pro satın alma" is off)
+ *                           → "Pro açılınca haber ver" records interest on the profile
  * `code` (optional) is shown as a hint; the server applies the ?code= cookie / launch coupon itself.
  */
 export function ProCta({ className, next = "/pricing", code }: { className?: string; next?: string; code?: string | null }) {
@@ -74,11 +75,13 @@ export function ProCta({ className, next = "/pricing", code }: { className?: str
   }
 
   const billing = Boolean(me?.billing);
+  // Buying needs the provider and the admin switch; an older /api/me without the field counts as open.
+  const canBuy = billing && me?.checkout !== false;
 
   if (!me?.user) {
     return (
       <Link href={`${lhref("/login", locale)}?next=${encodeURIComponent(next)}`} className={cx(base, "bg-white text-black hover:bg-zinc-200")}>
-        <Crown className="w-4 h-4" aria-hidden /> {billing ? c.loginBuy : c.loginNotify}
+        <Crown className="w-4 h-4" aria-hidden /> {canBuy ? c.loginBuy : c.loginNotify}
       </Link>
     );
   }
@@ -122,7 +125,7 @@ export function ProCta({ className, next = "/pricing", code }: { className?: str
     }
   };
 
-  if (billing) {
+  if (canBuy) {
     return (
       <div className="space-y-2">
         <button type="button" disabled={busy !== null} onClick={() => checkout("monthly")} className={cx(base, "w-full bg-white text-black hover:bg-zinc-200 disabled:opacity-60")}>

@@ -9,15 +9,19 @@ import { ApiInputError, GenerateInput, SITE, expertList, exportFiles, generate, 
 import type { ApiIdentity } from "./api-keys";
 import { COMPLIANCE, EXPERTS, FORMATS, MONETIZATION, PAYMENTS, PROJECT_CATEGORIES } from "./data";
 import { getShared } from "./share";
+import { buildPlan, prTemplate, taskPrompt, verifyPrompt, TASK_STATUSES, type PlanTask, type TaskStatus } from "./project-plan";
+import { adminConfigured, createAdminClient } from "./supabase/admin";
 import { teamRulesFor } from "./team-server";
+import type { StudioState } from "./types";
 
 export const MCP_PROTOCOL_VERSIONS = ["2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
-export const MCP_SERVER_INFO = { name: "prompt-monster", title: "Prompter.Monster", version: "4.4.0", websiteUrl: `${SITE}/developers` };
+export const MCP_SERVER_INFO = { name: "prompt-monster", title: "Prompter.Monster", version: "4.5.0", websiteUrl: `${SITE}/developers` };
 const KEYS_URL = `${SITE}/account/api`;
 
 export const MCP_INSTRUCTIONS = [
   "Prompter.Monster turns a product idea into a production-grade master build prompt for AI coding tools (Claude Code, Cursor, v0, Lovable, Bolt, ChatGPT).",
   "Typical flow: list_project_types → pick the closest projectType → generate_build_prompt (free, deterministic, no AI credits) → export_files for CLAUDE.md / AGENTS.md / .cursorrules (Monster Pro) → optionally refine_prompt (spends AI credits, needs an API key).",
+  "Building a saved project (needs an API key): list_my_projects → get_project_plan → get_task (next open task's prompt) → do the work → update_task_status doing/done → repeat.",
   "Fill name, a one-line pitch and a 100–200 word description; pass 5–12 concrete v1 features; name the audience's role and pain. Leave stack/experts empty to use the project type's presets.",
   `Without an API key the Free plan applies (3 experts, ChatGPT Markdown or Claude XML, no file exports). Keys: ${KEYS_URL}`,
 ].join("\n");
@@ -279,6 +283,124 @@ const TOOLS: ToolDef[] = [
     },
   },
 ];
+
+
+/* ───────────── Project plan for the user's own agent (Faz B/C) ───────────── */
+
+const NEED_KEY = `Your saved projects need your API key: add "Authorization: Bearer pm_live_…" to the MCP config. Create a key at ${KEYS_URL}`;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function ownedProject(userId: string, projectId: string): Promise<{ id: string; name: string; state: StudioState } | string> {
+  if (!UUID.test(projectId)) return "projectId must be a project id from list_my_projects.";
+  if (!adminConfigured()) return "Saved projects are not available on this server.";
+  const { data } = await createAdminClient().from("projects").select("id,name,state").eq("id", projectId).eq("owner_id", userId).maybeSingle();
+  if (!data) return `No project ${projectId} in your library. Call list_my_projects.`;
+  return { id: data.id as string, name: data.name as string, state: data.state as StudioState };
+}
+
+async function statuses(projectId: string): Promise<Map<string, { status: TaskStatus; note: string | null }>> {
+  const { data } = await createAdminClient().from("project_tasks").select("task_id,status,note").eq("project_id", projectId);
+  return new Map((data ?? []).map((r) => [r.task_id as string, { status: r.status as TaskStatus, note: (r.note as string | null) ?? null }]));
+}
+
+/** The first task that isn't done and whose dependencies are all done. */
+function nextTask(tasks: PlanTask[], st: Map<string, { status: TaskStatus }>): PlanTask | null {
+  const done = (id: string) => st.get(id)?.status === "done";
+  return tasks.find((x) => !done(x.id) && st.get(x.id)?.status !== "blocked" && x.deps.every(done)) ?? null;
+}
+
+const PLAN_TOOLS: ToolDef[] = [
+  {
+    name: "list_my_projects",
+    title: "List my saved projects",
+    description: "Lists the projects saved in your Prompter.Monster library (needs your API key). Use the id with get_project_plan and get_task.",
+    inputSchema: () => ({ type: "object", properties: {} }),
+    annotations: { title: "List my saved projects", readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    async run(_args, ctx) {
+      if (!ctx.identity) return fail(NEED_KEY);
+      if (!adminConfigured()) return fail("Saved projects are not available on this server.");
+      const { data } = await createAdminClient().from("projects").select("id,name,project_type,updated_at").eq("owner_id", ctx.identity.userId).order("updated_at", { ascending: false }).limit(50);
+      if (!data?.length) return ok(`No saved projects yet. Save one in the Studio: ${SITE}/studio`);
+      return ok(data.map((p) => `- ${p.name} · ${p.project_type} · id ${p.id} · updated ${String(p.updated_at).slice(0, 10)}`).join("\n"));
+    },
+  },
+  {
+    name: "get_project_plan",
+    title: "Get a project's plan",
+    description: "The project's plan: tasks in order with dependencies, MVP / v2 phase, estimate ranges and each task's current status. Deterministic, no AI credits.",
+    inputSchema: () => ({ type: "object", properties: { projectId: { type: "string", description: "Project id from list_my_projects." } }, required: ["projectId"] }),
+    annotations: { title: "Get a project's plan", readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    async run(args, ctx) {
+      if (!ctx.identity) return fail(NEED_KEY);
+      const p = await ownedProject(ctx.identity.userId, String(args.projectId ?? ""));
+      if (typeof p === "string") return fail(p);
+      const plan = buildPlan(p.state);
+      const st = await statuses(p.id);
+      const next = nextTask(plan.tasks, st);
+      const lines = plan.tasks.map((x) => {
+        const s = st.get(x.id);
+        return `${x.n}. [${s?.status ?? "todo"}] ${x.title} (id ${x.id}; ${x.phase.toUpperCase()}; ${x.days[0]}–${x.days[1]} d${x.deps.length ? `; after ${x.deps.join(", ")}` : ""})${s?.note ? ` — note: ${s.note}` : ""}`;
+      });
+      return ok(
+        [`Plan for "${p.name}" (${plan.tasks.length} tasks; MVP ≈ ${Math.round(plan.soloDays.mvp)} working days solo).`, "", ...lines, "", next ? `Next task: ${next.id} — call get_task.` : "Every task is done or blocked."].join("\n"),
+      );
+    },
+  },
+  {
+    name: "get_task",
+    title: "Get a task's prompt",
+    description: "The ready prompt for one task (or the next open one when taskId is omitted), with its acceptance criteria, a self-check prompt and a PR description template. Mark progress with update_task_status.",
+    inputSchema: () => ({
+      type: "object",
+      properties: { projectId: { type: "string", description: "Project id from list_my_projects." }, taskId: { type: "string", description: "Task id from get_project_plan; omit for the next open task." } },
+      required: ["projectId"],
+    }),
+    annotations: { title: "Get a task's prompt", readOnlyHint: true, idempotentHint: true, openWorldHint: false },
+    async run(args, ctx) {
+      if (!ctx.identity) return fail(NEED_KEY);
+      const p = await ownedProject(ctx.identity.userId, String(args.projectId ?? ""));
+      if (typeof p === "string") return fail(p);
+      const plan = buildPlan(p.state);
+      const want = String(args.taskId ?? "").trim();
+      const task = want ? plan.tasks.find((x) => x.id === want) : nextTask(plan.tasks, await statuses(p.id));
+      if (!task) return want ? fail(`No task "${want}". Call get_project_plan for the ids.`) : ok("Every task is done or blocked. Nothing to do next.");
+      return ok(taskPrompt(p.state, plan, task), `--- Self-check (run after the work) ---\n${verifyPrompt(p.state, task)}`, `--- PR description ---\n${prTemplate(p.state, task)}`, `When you start, call update_task_status with status "doing"; when every criterion passes, "done".`);
+    },
+  },
+  {
+    name: "update_task_status",
+    title: "Update a task's status",
+    description: "Marks a task todo / doing / done / blocked with an optional short note (≤500 chars, no code). The project owner sees it in the Studio's project area.",
+    inputSchema: () => ({
+      type: "object",
+      properties: {
+        projectId: { type: "string" },
+        taskId: { type: "string" },
+        status: { type: "string", enum: TASK_STATUSES },
+        note: { type: "string", maxLength: 500, description: "What happened, e.g. 'tests pass, PR #12'." },
+      },
+      required: ["projectId", "taskId", "status"],
+    }),
+    annotations: { title: "Update a task's status", readOnlyHint: false, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+    async run(args, ctx) {
+      if (!ctx.identity) return fail(NEED_KEY);
+      const p = await ownedProject(ctx.identity.userId, String(args.projectId ?? ""));
+      if (typeof p === "string") return fail(p);
+      const taskId = String(args.taskId ?? "");
+      const status = String(args.status ?? "") as TaskStatus;
+      if (!TASK_STATUSES.includes(status)) return fail(`status must be one of ${TASK_STATUSES.join(", ")}.`);
+      if (!buildPlan(p.state).tasks.some((x) => x.id === taskId)) return fail(`No task "${taskId}". Call get_project_plan for the ids.`);
+      const note = typeof args.note === "string" ? args.note.trim().slice(0, 500) || null : null;
+      const { error } = await createAdminClient()
+        .from("project_tasks")
+        .upsert({ project_id: p.id, owner_id: ctx.identity.userId, task_id: taskId, status, note, updated_by: "agent", updated_at: new Date().toISOString() }, { onConflict: "project_id,task_id" });
+      if (error) return fail("Couldn't save the status. Please try again.");
+      return ok(`"${taskId}" is now ${status}.`);
+    },
+  },
+];
+
+TOOLS.push(...PLAN_TOOLS);
 
 const TOOL_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
 export const MCP_TOOL_NAMES = TOOLS.map((t) => t.name);

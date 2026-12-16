@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import type { MeResponse } from "@/lib/db";
 import { billingConfigured } from "@/lib/billing/lemonsqueezy";
+import { aiAvailable } from "@/lib/ai-status";
 import { ATTR_CODE_COOKIE, ATTR_SOURCE_COOKIE, parseSourceCookie, sanitizeCode } from "@/lib/attribution";
 import { clientKey, peek } from "@/lib/ratelimit";
 import { engineOf } from "@/lib/prompt-engine-server";
@@ -12,12 +13,15 @@ import { createClient, supabaseConfigured } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 
-/** Who am I + today's AI credits (for the Studio sidebar) + credit costs. */
+/** Who am I + today's AI credits (for the Studio sidebar) + credit costs + whether the AI buttons can work. */
 export async function GET(req: Request) {
   const billing = billingConfigured() ? "lemonsqueezy" : null;
   const s = await readServerSettings();
   const costs = creditCosts(s as unknown as Parameters<typeof creditCosts>[0]);
   const engine = engineOf(s);
+  const ai = aiAvailable(s);
+  // Pro can be bought: a payment provider is configured and the admin switch "Pro satın alma" is on (not in maintenance).
+  const checkout = Boolean(billing) && Boolean(s.checkout_enabled) && !s.maintenance_mode;
   const visitor = async (): Promise<MeResponse> => ({
     user: null,
     plan: null,
@@ -25,6 +29,8 @@ export async function GET(req: Request) {
     costs,
     billing,
     engine,
+    ai,
+    checkout,
   });
   if (!supabaseConfigured()) return NextResponse.json(await visitor(), { headers: { "Cache-Control": "no-store" } });
   try {
@@ -47,6 +53,8 @@ export async function GET(req: Request) {
       costs,
       billing,
       engine,
+      ai,
+      checkout,
     };
     await backfillSignupSource(user.id, user.created_at);
     return NextResponse.json(res, { headers: { "Cache-Control": "no-store" } });

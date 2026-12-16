@@ -1,11 +1,16 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
-import { ALL_PROJECT_TYPES, MONETIZATION } from "@/lib/data";
+import { ChevronDown, ChevronUp, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { MONETIZATION, PROJECT_CATEGORIES } from "@/lib/data";
+import type { CoachResult } from "@/lib/input-coach";
 import type { StudioState } from "@/lib/types";
 import { InputCoach } from "./InputCoach";
 import { Card, Input, Pill, SectionLabel, Spinner, StepHeader, Textarea, cx } from "./ui";
 import { useT } from "./useT";
+
+/** How many project types step 1 shows before "show all". */
+const FIRST_TYPES = 12;
 
 export function Step1Idea({
   s,
@@ -16,6 +21,10 @@ export function Step1Idea({
   enhancing,
   cost = 1,
   onNotify,
+  coach,
+  onStep,
+  aiOn = true,
+  soonLabel = "",
 }: {
   s: StudioState;
   patch: (p: Partial<StudioState>) => void;
@@ -28,8 +37,20 @@ export function Step1Idea({
   cost?: number;
   /** Studio toast (used by the Input Coach's example ideas). */
   onNotify?: (message: string, ms?: number) => void;
+  /** The quality score and its checklist (shown by the Input Coach). */
+  coach: CoachResult;
+  onStep: (n: 1 | 2 | 3 | 4) => void;
+  /** false while the AI buttons cannot work: Enhance is marked "soon" (a click explains instead of calling). */
+  aiOn?: boolean;
+  /** The word for "soon" on a paused AI button. */
+  soonLabel?: string;
 }) {
   const t = useT().step1;
+  // Twelve types fit without scrolling; the rest open in place, so nothing depends on the side menu (hidden on phones).
+  const [allTypes, setAllTypes] = useState(false);
+  const types = PROJECT_CATEGORIES.flatMap((c) => c.items);
+  const selectedIndex = types.findIndex((p) => p.id === s.projectType);
+  const shownTypes = allTypes || selectedIndex >= FIRST_TYPES ? types : types.slice(0, FIRST_TYPES);
   return (
     <div className="space-y-6 animate-fade-in">
       <StepHeader icon="💡" title={t.title} subtitle={t.subtitle} />
@@ -53,28 +74,37 @@ export function Step1Idea({
                 value={s.description}
                 onChange={(e) => patch({ description: e.target.value })}
                 rows={3}
-                className="pr-28"
+                className={aiOn ? "pr-32" : "pr-40"}
                 placeholder={t.descriptionPlaceholder}
               />
               <button
                 type="button"
                 onClick={onEnhance}
                 disabled={enhancing}
-                className="absolute right-2 top-2 h-7 px-3 rounded-lg bg-ink-600 border border-ink-400 text-[11px] font-medium flex items-center gap-1 disabled:opacity-60"
+                title={t.enhanceTitle}
+                data-pm="enhance"
+                className={cx(
+                  "absolute right-2 top-2 h-7 px-3 rounded-lg bg-ink-600 border border-ink-400 text-[11px] font-medium flex items-center gap-1 disabled:opacity-60",
+                  !aiOn && "text-zinc-400",
+                )}
               >
-                {enhancing ? <Spinner className="w-3 h-3" /> : <Sparkles className="w-3 h-3 text-lime" aria-hidden />} Enhance
-                <span className="text-zinc-500 font-normal" title={t.creditCost(cost)}>· {cost}</span>
+                {enhancing ? <Spinner className="w-3 h-3" /> : <Sparkles className={cx("w-3 h-3", aiOn ? "text-lime" : "text-zinc-500")} aria-hidden />} {t.enhance}
+                {aiOn ? (
+                  <span className="text-zinc-500 font-normal" title={t.creditCost(cost)}>· {cost}</span>
+                ) : (
+                  <span className="ml-0.5 px-1.5 py-px rounded-full bg-ink-800 border border-ink-400 text-[9px] font-semibold text-zinc-400">{soonLabel}</span>
+                )}
               </button>
             </div>
           </label>
         </Card>
 
-        <InputCoach s={s} patch={patch} onNotify={onNotify} />
+        <InputCoach s={s} patch={patch} onNotify={onNotify} coach={coach} onStep={onStep} />
 
         <Card className="p-5">
           <SectionLabel className="mb-3">{t.projectType}</SectionLabel>
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-            {ALL_PROJECT_TYPES.slice(0, 12).map((p) => (
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2" data-pm="type-grid">
+            {shownTypes.map((p) => (
               <button
                 key={p.id}
                 type="button"
@@ -95,7 +125,18 @@ export function Step1Idea({
               </button>
             ))}
           </div>
-          <p className="text-[11px] text-zinc-600 mt-3">{t.allTypes(ALL_PROJECT_TYPES.length)}</p>
+          {types.length > FIRST_TYPES && selectedIndex < FIRST_TYPES && (
+            <button
+              type="button"
+              onClick={() => setAllTypes((v) => !v)}
+              aria-expanded={allTypes}
+              data-pm="all-types"
+              className="mt-3 h-8 px-3 rounded-lg border border-ink-600 bg-ink-950 text-[11.5px] text-zinc-300 hover:border-ink-400 hover:text-white flex items-center gap-1.5 transition"
+            >
+              {allTypes ? <ChevronUp className="w-3.5 h-3.5" aria-hidden /> : <ChevronDown className="w-3.5 h-3.5" aria-hidden />}
+              {allTypes ? t.showFewerTypes : t.showAllTypes(types.length)}
+            </button>
+          )}
         </Card>
 
         <div className="grid md:grid-cols-3 gap-4">

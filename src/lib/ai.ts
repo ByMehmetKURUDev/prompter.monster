@@ -59,12 +59,13 @@ export function requestLang(req: Request, fallback: Lang = "tr"): Lang {
 }
 
 const MSG = {
+  // What the customer reads; the cause (no provider key) is in /admin and /admin/system, not here.
   no_api_key: {
-    tr: "AI özellikleri henüz açık değil (sunucuda Anthropic anahtarı tanımlı değil). Şablon üretimi çalışmaya devam eder.",
-    en: "AI features are not switched on yet (no Anthropic key on the server). Prompt generation still works.",
+    tr: "AI özellikleri şu anda kullanılamıyor. Prompt üretimi çalışmaya devam eder.",
+    en: "AI features are not available right now. Prompt generation still works.",
   },
   maintenance: { tr: "Bakım modundayız; AI özellikleri kısa süreliğine kapalı.", en: "We're in maintenance mode; AI features are briefly off." },
-  ai_disabled: { tr: "AI özellikleri geçici olarak kapalı. Şablon üretimi çalışmaya devam eder.", en: "AI features are temporarily off. Prompt generation still works." },
+  ai_disabled: { tr: "AI özellikleri geçici olarak kapalı. Prompt üretimi çalışmaya devam eder.", en: "AI features are temporarily off. Prompt generation still works." },
   banned: { tr: "Bu hesap askıya alınmış. Destek: hello@prompter.monster", en: "This account is suspended. Support: hello@prompter.monster" },
 } as const;
 

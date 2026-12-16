@@ -55,4 +55,8 @@ export interface MeResponse {
   billing?: "lemonsqueezy" | null;
   /** Prompt engine the Studio should build with (admin setting `prompt_engine_v2`). */
   engine?: "v1" | "v2";
+  /** false while the AI buttons cannot work (no provider configured, kill switch or maintenance mode). */
+  ai?: boolean;
+  /** false while Pro cannot be bought (no payment provider, the admin switch "Pro satın alma" off, maintenance). */
+  checkout?: boolean;
 }

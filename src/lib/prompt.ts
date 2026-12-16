@@ -17,7 +17,6 @@ export {
   paymentNames,
   projectTypeName,
   promptEngine,
-  qualityScore,
   sectionHeadings,
   setPromptEngine,
   slugify,

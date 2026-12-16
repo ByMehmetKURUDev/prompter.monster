@@ -22,6 +22,86 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.24",
+    date: "2026-12-16",
+    title: "Araç seti ve proje alanı: kendi AI anahtarın, ajan MCP araçları, görev planı, mimari, maliyet, teklif; Türkiye paketi ve şablon sayfaları",
+    items: [
+      "Kendi AI anahtarın (BYOK): Studio → 'AI bağla' penceresi. Anthropic, OpenRouter, Groq, Mistral ya da OpenAI uyumlu özel adres (Ollama dahil). Anahtar yalnız tarayıcıda (localStorage pm.byok.v1) durur, sunucuya gitmez; Güçlendir, Stack öner ve İyileştir doğrudan sağlayıcıya gider, kredi düşmez. Enhance/Suggest sistem promptları src/lib/ai-prompts.ts'e taşındı (rotalar ve BYOK aynı metni kullanır).",
+      "Proje alanı (Studio'da 'Oluştur | Proje alanı'): Genel bakış (ilerleme, sıradaki görev, MVP süresi tek kişi/paralel, riskler, son güncellemeler, değişiklik promptu), Plan (görevler, bağımlılıklar, MVP/v2, Gantt çubuğu, durum seçimi, görev promptu), Ajan hattı (Plan → Kapsam → Kod → Doğrulama → PR; görev, doğrulama ve PR promptları), Mimari (katmanlar + Mermaid), Maliyet (16 Aralık'ta kontrol edilen herkese açık fiyatlar, kaynak linkleriyle; 1.000 AI çağrısı tahmini), Sürümler (iki kayıtlı üretimin satır farkı), Türkiye (KVKK, İYS, mesafeli satış, e-Fatura, 3D Secure kontrol listesi), Teklif (ajans/serbest çalışan için gün ücreti ve payla teklif taslağı, .md indir). Bileşen ilk açılışta ayrı parça olarak yüklenir.",
+      "Görev durumları: tarayıcıda pm.tasks.<proje> anahtarında; giriş yapılmış ve kayıtlı projede /api/projects/[id]/tasks ile hesaba yazılır. Migration 0026_project_tasks.sql (project_tasks tablosu, RLS 'own project tasks'); tablo yoksa API boş liste ve unavailable döner, arayüz tarayıcıda çalışmaya devam eder. Hesap dışa aktarma project_tasks'ı içerir.",
+      "MCP 4.5.0: list_my_projects, get_project_plan, get_task (taskId verilmezse sıradaki açık görev; görev promptu, doğrulama ve PR şablonuyla) ve update_task_status (updated_by 'agent'). Geliştiriciler sayfasına 'Kendi ajanını bağla' bölümü (#agent) eklendi.",
+      "Türkiye paketi: 5 yeni şablon (Trendyol tarzı pazaryeri, Getir tarzı hızlı market, Paraşüt tarzı ön muhasebe, Sahibinden tarzı ilan sitesi, Armut tarzı hizmet pazaryeri); iyzico/PayTR, KVKK, 3D Secure ve gerektiğinde e-Fatura hazır gelir. Toplam 20 şablon.",
+      "Şablon sayfaları: /templates ve /templates/[id] (+ /en). Her sayfa şablonun fikir metnini, mimarisini, görev planını, başlangıç maliyetini ve özelliklerini gösterir; 'Studio'da aç' /studio?template=<id> ile şablonu yükler. Site haritasına ve alt bilgiye eklendi.",
+      "Testler: plan/mimari/maliyet/BYOK/satır farkı için tests/plan.test.ts (tüm tipler × şablonlar × iki dil); şablon testi 20 şablonu bekler.",
+    ],
+    public: {
+      tr: {
+        title: "Proje alanı, kendi AI anahtarın ve Türkiye şablonları",
+        items: [
+          "Kendi AI anahtarını bağla: Anthropic, OpenRouter, Groq, Mistral ya da kendi sunucun. Anahtar yalnız tarayıcında kalır; Güçlendir, Stack öner ve İyileştir hemen açılır, kredi düşmez.",
+          "Proje alanı: projen görevlere bölünür; her görevin promptu, kabul kriterleri, doğrulama promptu ve PR açıklaması hazır. Mimari şeması, başlangıç maliyeti, sürüm karşılaştırma ve değişiklik promptu da burada.",
+          "Kendi kodlama ajanını bağla: ajanın MCP ile sıradaki görevi alır, işi bitirince durumunu günceller.",
+          "Türkiye paketi: pazaryeri, hızlı market, ön muhasebe, ilan sitesi ve hizmet pazaryeri şablonları; iyzico/PayTR, KVKK ve e-Fatura hazır. KVKK ve e-Fatura kontrol listesi proje alanında.",
+          "Ajans ve serbest çalışanlar için teklif taslağı: gün ücretini gir, plandan müşteriye gidecek teklifi indir.",
+          "Hazır şablonların artık kendi sayfaları var: mimarisini, görev planını ve maliyetini görmeden önce incele.",
+        ],
+      },
+      en: {
+        title: "Project space, bring your own AI key, and Turkey templates",
+        items: [
+          "Bring your own AI key: Anthropic, OpenRouter, Groq, Mistral or your own server. The key stays in your browser; Enhance, Suggest a stack and Refine turn on right away, with no credits used.",
+          "Project space: your project is split into tasks, each with its prompt, acceptance criteria, a verification prompt and a PR description. The architecture diagram, starting cost, version comparison and change prompt live here too.",
+          "Connect your own coding agent: over MCP it picks up the next task and updates its status when the work is done.",
+          "Turkey pack: marketplace, quick-commerce, bookkeeping, classifieds and local-services templates with iyzico/PayTR, KVKK and e-invoicing built in.",
+          "A proposal draft for agencies and freelancers: enter your day rate and download the client proposal built from the plan.",
+          "Starter templates now have their own pages: see the architecture, task plan and cost before you open one.",
+        ],
+      },
+    },
+  },
+  {
+    version: "4.23",
+    date: "2026-12-16",
+    title: "Studio düzeltmeleri: tek kalite puanı, komut paleti, gerçek şablonlar, mobil menü; tutarlı metinler; testler CI'da",
+    items: [
+      "Tek kalite puanı: Girdi Koçu dört adımı ölçer (fikir 75, stack 5, özellikler 10, uzmanlar 10 puan); adım çubuğu, 4. adım ve çıktı paneli aynı puanı ve aynı sözcüğü (Mükemmel / İyi / Gelişiyor / Başlangıç) gösterir. Eski 50–98'lik 'Quality' ölçeği ve sabit '%98 kalite skoru' yazısı kalktı. Adım çubuğundaki puana tıklamak Girdi Koçu'nu açar.",
+      "Üst çubuk: sekmeler gerçek sayfalara gider (Build prompt'lar, Keşfet, Rehber, Fiyat); arama düğmesi ve Ctrl K / ⌘K komut paletini açar (işlemler, 4 adım, 28 tip, 15 şablon, sayfalar; Türkçe harf yazmadan da bulur). Zil Yenilikler sayfasına gider, tarayıcının görmediği bir sürüm notu varken nokta gösterir. FREE/PRO rozeti fiyat sayfasına ya da hesaba bağlanır; ULTIMATE etiketi kalktı. Hesap menüsü dışarı tıklayınca ve Esc ile kapanır.",
+      "1024 pikselin altında sol menü çekmece olarak açılır: 28 tip, şablonlar, 'Yeni Canavar Yarat' ve sayfalar telefonda da var. 1. adımda 'Tüm 28 tipi göster' düğmesi. Sol menünün alt kutuları kısaldı (768 piksel yüksekliğindeki ekranda tip listesine yer kalıyor).",
+      "15 hazır şablon gerçek proje: her biri bir proje tipine bağlı; fikir metni (pitch, açıklama, hedef kitle, rakipler, USP), stack, özellikler ve uzmanlar yüklenir, ad boş bırakılır, 'Geri al' vardır. Kayıtlı bir proje açıkken şablon yeni proje olarak açılır; kayıtlı proje ezilmez, 'Geri al' onu yeniden açar. Şablon metinleri ilk tıklamada ayrı parça olarak yüklenir.",
+      "Üret düğmesi neyin eksik olduğunu söyler (ad yoksa '1. adıma git', uzman 3'ün altındaysa kaç tane gerektiği). İlk ziyarette çıkan 'Free plan: en fazla 3 uzman' uyarısı kalktı: örnek projenin uzmanları sessizce 3'e iner.",
+      "AI kapalıyken (sunucuda sağlayıcı anahtarı yok, AI anahtarı kapalı ya da bakım modu) Güçlendir, Stack öner ve İyileştir düğmeleri 'yakında' etiketi taşır; tıklamak sunucuya gitmeden müşteri diliyle açıklama gösterir; sol menüde kredi sayacı yerine 'AI düğmeleri yakında'. /api/me 'ai' alanını döner. Sunucu mesajlarından 'Anthropic anahtarı tanımlı değil' gibi iç ayrıntılar çıktı.",
+      "Çıktı paneli: 'Hepsini indir (.zip)' uzman promptlarını (iyileştirilmiş sürüm varsa onu) ve Pro'da master promptu seçili formatta tek zip olarak indirir. Türkçe arayüzde kalan İngilizce etiketler (LIVE, QUALITY, TOKENS, OPTIMIZED, MEGA CHAIN, EXPORT, Copy All, Export All) çevrildi. Pro'ya özel bir şeye tıklanınca uyarıdaki çıplak '/pricing' yazısı yerine 'Planları gör' düğmesi çıkar.",
+      "Metin tutarlılığı: AI kapalıyken fiyat sayfası ve ana sayfa AI kredisi ya da model adı vaat etmiyor (Free: sınırsız prompt üretimi; Pro: 18 uzman, Mega Chain, 5 format, kodlama ajanı dosyaları); fiyat sayfasında kredi bölümünün yerinde 'AI düğmeleri yakında' var, karşılaştırmadaki 'AI modeli' satırı gizli. Rehber ve llms.txt'te Pro uzman sayısı 12 → 18; ana sayfadaki iki 'Claude ile Enhance / AI önerisi' cümlesi düzeltildi; README güncellendi (18 uzman, 28 tip).",
+      "Pro satın alma: Yönetim → Ayarlar → 'Pro satın alma' kapalıyken fiyat sayfası 'Pro açılınca haber ver' gösterir (ilgi listesine yazar) ve Pro kartında 'YAKINDA' yazar. Önceden anahtar kapalıyken satın alma düğmeleri görünür, tıklayınca hata veriyordu. /api/me 'checkout' alanını döner.",
+      "Testler depoda: npm test (scripts/test.mjs: esbuild + Node'un test çalıştırıcısı) CI'da derlemeden önce koşar. Motor çıktısı 560 kombinasyonda (2 motor × 28 tip × 2 dil × 5 format; uzman promptları, master prompt ve proje dosyaları) tests/engine.snapshot.json ile karşılaştırılır; anlık görüntü canlıdaki sürümden (4.22.1) üretildi ve bu sürümde 0 fark var. Girdi Koçu puanı, 15 şablon (yalnız bilinen stack, özellik ve uzmanlar; adı verilince puan ≥ 90) ve palet araması için birim testleri.",
+    ],
+    settings: ["checkout_enabled"],
+    public: {
+      tr: {
+        title: "Studio yenilendi: tek kalite puanı, komut paleti, gerçek şablonlar ve mobil menü",
+        items: [
+          "Kalite puanı artık tek: Girdi Koçu dört adımın tamamını ölçer; üst çubuk, 4. adım ve çıktı paneli aynı puanı gösterir. Puana tıklayınca neyin eksik olduğunu görürsün.",
+          "Komut paleti: Ctrl K (Mac'te ⌘K) ya da arama düğmesiyle adımlara, 28 proje tipine, hazır şablonlara ve sayfalara tek yerden ulaş.",
+          "15 hazır şablon artık gerçek bir proje başlatıyor: fikir metni, stack, özellikler ve uzmanlar birlikte gelir; projene ad verip kendine göre düzenlersin. İstemezsen \"Geri al\".",
+          "Telefonda ve tablette menü düğmesi: bütün proje tipleri, şablonlar ve yeni proje artık küçük ekranda da var.",
+          "Üret düğmesi neyin eksik olduğunu söylüyor; \"Hepsini indir\" uzman promptlarını tek zip olarak indiriyor.",
+          "AI düğmeleri (güçlendir, stack öner, iyileştir) yakında açılıyor; prompt üretimi her planda sınırsız ve ücretsiz.",
+        ],
+      },
+      en: {
+        title: "A refreshed Studio: one quality score, a command palette, real templates and a mobile menu",
+        items: [
+          "One quality score: the Input Coach now covers all four steps, and the top bar, step 4 and the output panel show the same number. Click it to see what's missing.",
+          "Command palette: press Ctrl K (⌘K on a Mac) or the search button to jump to a step, any of the 28 project types, a starter template or a page.",
+          "The 15 starter templates now start a real project: idea text, stack, features and experts arrive together; name your project and make it your own. \"Undo\" takes it back.",
+          "A menu button on phones and tablets: every project type, every template and \"new project\" are on small screens too.",
+          "The generate button tells you what's missing, and \"Download all\" saves the expert prompts as one zip.",
+          "The AI buttons (enhance, suggest a stack, refine) are opening soon; prompt generation stays unlimited and free on every plan.",
+        ],
+      },
+    },
+  },
+  {
     version: "4.22.1",
     date: "2026-12-10",
     title: "v0 formatı: Tur 1'de kurulan ekran sonraki turlarda yeniden istenmiyor",

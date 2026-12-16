@@ -6,6 +6,7 @@ import { TYPE_PAGES, TYPE_PAGES_EN } from "@/lib/seo-types";
 import { LEGAL_SLUGS, LEGAL_UPDATED } from "@/lib/legal/types";
 import { profileSitemapUsernames } from "@/lib/profile";
 import { exploreList } from "@/lib/explore";
+import { templateIds } from "@/components/site/TemplatesView";
 
 // Served on demand: the Workers deployment has no incremental cache, so ISR would freeze the list at build time.
 export const dynamic = "force-dynamic";
@@ -37,6 +38,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${site}/extensions`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${site}/explore`, lastModified: now, changeFrequency: "daily", priority: 0.7 },
     { url: `${site}/explore/leaderboard`, lastModified: now, changeFrequency: "daily", priority: 0.5 },
+    { url: `${site}/templates`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    ...templateIds().flatMap((id) => [
+      { url: `${site}/templates/${id}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.6 },
+      { url: `${site}/en/templates/${id}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.5 },
+    ]),
+    { url: `${site}/en/templates`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     ...TYPE_PAGES.filter((p) => visible.has(p.id)).map((p) => ({ url: `${site}/prompt/${p.slug}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.7 })),
     // English twins
     { url: `${site}/en`, lastModified: now, changeFrequency: "weekly", priority: 0.9 },

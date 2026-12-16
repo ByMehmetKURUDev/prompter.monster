@@ -2,7 +2,9 @@ import { cookies } from "next/headers";
 import Link from "next/link";
 import { BadgePercent, Check, Minus, Users } from "lucide-react";
 import { ProCta } from "@/components/billing/ProCta";
+import { aiAvailable } from "@/lib/ai-status";
 import { ATTR_CODE_COOKIE, sanitizeCode } from "@/lib/attribution";
+import { billingConfigured } from "@/lib/billing/lemonsqueezy";
 import { lhref, type Locale } from "@/lib/i18n";
 import { readServerSettings } from "@/lib/settings-server";
 import { PublicShell } from "./PublicShell";
@@ -47,8 +49,12 @@ export async function PricingView({ locale }: { locale: Locale }) {
   const refinesPerMonth = Math.floor(month / Math.max(1, cost.refine));
   const contact = String(s.legal_email || "hello@prompter.monster");
   const tr = locale === "tr";
+  // The AI buttons work only with a provider configured; until then the plans promise no AI credits or models.
+  const aiOn = aiAvailable(s);
+  // Pro can be bought: a payment provider and the admin switch "Pro satın alma" (the same rule as /api/me).
+  const buyOpen = billingConfigured() && Boolean(s.checkout_enabled) && !s.maintenance_mode;
 
-  const c = tr
+  const base = tr
     ? {
         badge: "Ücretsiz başla, kart gerekmez",
         h1: "Basit fiyat, canavar güç",
@@ -62,6 +68,11 @@ export async function PricingView({ locale }: { locale: Locale }) {
         proList: [`Ayda ${fmt(month, locale)} AI kredisi (${proModel})`, "18 uzman + Mega Chain (8 adıma kadar)", "5 çıktı formatı + .cursorrules / CLAUDE.md", "Export to Builders", "Öncelikli destek"],
         secure: "Güvenli ödeme: Lemon Squeezy (Merchant of Record, KDV dahil fatura)",
         refund: "14 gün koşulsuz iade",
+        proSoonBadge: "YAKINDA",
+        proSoonNote: "Pro satışa açıldığında listedekilere ilk biz haber veririz. Kart bilgisi istemiyoruz.",
+        aiSoonTitle: "AI düğmeleri yakında",
+        aiSoonBody:
+          "Prompt üretimi her planda sınırsız ve ücretsiz. Açıklamayı güçlendirme, stack önerisi ve promptu iyileştirme düğmeleri kısa süre içinde açılıyor; nasıl çalıştıkları burada anlatılacak.",
         coupon: (k: string) => `${k} kodu ödeme sayfasında otomatik uygulanır`,
         teamTitle: "Takımlar için",
         teamText: "Ekibinin her üyesine Monster Pro: koltuklar ve davetler tek yerden yönetilir. Kurumsal/faturalı ödeme desteklenir.",
@@ -114,6 +125,11 @@ export async function PricingView({ locale }: { locale: Locale }) {
         proList: [`${fmt(month, locale)} AI credits a month (${proModel})`, "18 experts + Mega Chain (up to 8 steps)", "5 output formats + .cursorrules / CLAUDE.md", "Export to Builders", "Priority support"],
         secure: "Secure checkout: Lemon Squeezy (merchant of record, VAT invoice)",
         refund: "14-day no-questions-asked refund",
+        proSoonBadge: "COMING SOON",
+        proSoonNote: "When Pro opens, people on the list hear first. We don't ask for a card.",
+        aiSoonTitle: "AI buttons are coming soon",
+        aiSoonBody:
+          "Prompt generation is unlimited and free on every plan. The buttons that enhance a description, suggest a stack and refine a prompt are opening shortly; this is where they'll be explained.",
         coupon: (k: string) => `Code ${k} is applied automatically at checkout`,
         teamTitle: "For teams",
         teamText: "Monster Pro for everyone on your team: seats and invites managed in one place. Invoiced/company billing supported.",
@@ -153,6 +169,38 @@ export async function PricingView({ locale }: { locale: Locale }) {
           ["I have a discount code — how do I use it?", "If you came through a link with the code it's applied automatically; otherwise enter it under 'Add discount' at checkout."],
         ] as [string, string][],
       };
+
+  // AI buttons off: the AI-credit and model lines give way to what the plans already include.
+  const noAi = tr
+    ? {
+        sub: "Free ile fikrini build prompt'a çevir; ciddiye alınca Pro ile 18 uzmanı, Mega Chain'i ve kodlama ajanı dosyalarını serbest bırak. Yıllıkta 2 ay bedava.",
+        freeList: ["Sınırsız prompt üretimi", "3 uzman persona", "Markdown + Claude XML", "Proje kütüphanesi ve versiyonlar", "Paylaşım sayfası"],
+        proList: ["18 uzman + Mega Chain (8 adıma kadar)", "5 çıktı formatı + .cursorrules / CLAUDE.md", "Kodlama ajanı dosyaları (AGENTS.md, alt ajanlar)", "Export to Builders", "Öncelikli destek"],
+        teamList: [...base.teamList.slice(0, 3), "Takım kütüphanesi ve ortak takım kuralları"],
+        rows: base.rows
+          .filter(([label]) => label !== "AI modeli")
+          .map((r): [string, Cell, Cell] => (r[0] === "AI kredisi" ? ["AI düğmeleri (güçlendir, stack öner, iyileştir)", "yakında", "yakında"] : r)),
+        faq: base.faq.map((f): [string, string] =>
+          f[0] === "Kredim biterse ne olur?"
+            ? ["AI düğmeleri ne zaman açılıyor?", "Kısa süre içinde. O zamana kadar prompt üretimi her planda sınırsız ve ücretsiz: çıktıyı Claude, ChatGPT, Cursor ya da kullandığın AI aracına yapıştırırsın."]
+            : f,
+        ),
+      }
+    : {
+        sub: "Turn your idea into a build prompt on Free; when you get serious, Pro unlocks all 18 experts, the Mega Chain and the coding agent files. Yearly = 2 months free.",
+        freeList: ["Unlimited prompt generation", "3 expert personas", "Markdown + Claude XML", "Project library and versions", "Share pages"],
+        proList: ["18 experts + Mega Chain (up to 8 steps)", "5 output formats + .cursorrules / CLAUDE.md", "Coding agent files (AGENTS.md, subagents)", "Export to Builders", "Priority support"],
+        teamList: [...base.teamList.slice(0, 3), "Team library and shared team conventions"],
+        rows: base.rows
+          .filter(([label]) => label !== "AI model")
+          .map((r): [string, Cell, Cell] => (r[0] === "AI credits" ? ["AI buttons (enhance, suggest a stack, refine)", "coming soon", "coming soon"] : r)),
+        faq: base.faq.map((f): [string, string] =>
+          f[0] === "What happens when I run out of credits?"
+            ? ["When do the AI buttons open?", "Soon. Until then prompt generation is unlimited and free on every plan: paste the output into Claude, ChatGPT, Cursor or whichever AI tool you use."]
+            : f,
+        ),
+      };
+  const c = aiOn ? base : { ...base, ...noAi };
 
   return (
     <PublicShell locale={locale}>
@@ -195,7 +243,9 @@ export async function PricingView({ locale }: { locale: Locale }) {
             <div className="absolute -right-10 -top-10 w-40 h-40 bg-lime/20 blur-3xl rounded-full pointer-events-none" />
             <div className="flex items-center justify-between">
               <div className="text-[12px] font-bold tracking-widest text-lime">MONSTER PRO</div>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-lime text-black font-bold">{c.proBadge}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-lime text-black font-bold" data-pm="pro-badge">
+                {buyOpen ? c.proBadge : c.proSoonBadge}
+              </span>
             </div>
             <div className="mt-3 text-4xl font-black">
               $29<span className="text-[13px] font-medium text-zinc-500">{c.perMonth}</span>
@@ -210,12 +260,16 @@ export async function PricingView({ locale }: { locale: Locale }) {
             </ul>
             <div className="mt-8">
               <ProCta className="w-full" code={code} next={lhref("/pricing", locale)} />
-              <p className="mt-3 text-center text-[11px] text-zinc-500 leading-relaxed">
-                {c.secure} •{" "}
-                <Link href={lhref("/legal/refund", locale)} className="underline hover:text-zinc-300">
-                  {c.refund}
-                </Link>
-              </p>
+              {buyOpen ? (
+                <p className="mt-3 text-center text-[11px] text-zinc-500 leading-relaxed">
+                  {c.secure} •{" "}
+                  <Link href={lhref("/legal/refund", locale)} className="underline hover:text-zinc-300">
+                    {c.refund}
+                  </Link>
+                </p>
+              ) : (
+                <p className="mt-3 text-center text-[11px] text-zinc-500 leading-relaxed">{c.proSoonNote}</p>
+              )}
             </div>
           </div>
         </div>
@@ -240,6 +294,12 @@ export async function PricingView({ locale }: { locale: Locale }) {
           </Link>
         </section>
 
+        {!aiOn ? (
+          <section className="mt-16 max-w-[820px] mx-auto rounded-2xl bg-ink-900 border border-ink-600 p-6" data-pm="ai-soon">
+            <h2 className="text-xl font-bold tracking-tight">{c.aiSoonTitle}</h2>
+            <p className="mt-2 text-[13px] text-zinc-400 leading-relaxed">{c.aiSoonBody}</p>
+          </section>
+        ) : (
         <section className="mt-16 max-w-[820px] mx-auto rounded-2xl bg-ink-900 border border-ink-600 p-6">
           <h2 className="text-xl font-bold tracking-tight">{c.creditsTitle}</h2>
           <p className="mt-2 text-[13px] text-zinc-400 leading-relaxed">{c.creditsIntro}</p>
@@ -254,6 +314,7 @@ export async function PricingView({ locale }: { locale: Locale }) {
           </div>
           <p className="mt-4 text-[12.5px] text-zinc-500 leading-relaxed">{c.creditsNote}</p>
         </section>
+        )}
 
         <section className="mt-16 max-w-[820px] mx-auto">
           <h2 className="text-xl font-bold tracking-tight">{c.compare}</h2>

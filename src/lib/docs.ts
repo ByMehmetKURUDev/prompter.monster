@@ -37,7 +37,7 @@ export const FIELD_GUIDE: FieldGuide[] = [
     field: "Açıklama",
     step: 1,
     what: "Ürün vizyonu; mimari, PRD ve tasarım kararlarının dayandığı metin.",
-    how: "100–200 kelime. Sırayla: kullanıcı kim, bugün sorunu nasıl çözüyor, ürün ne yapıyor, ilk sürümde neler VAR ve neler YOK, başarı ölçütü. 'Enhance' düğmesi bunu Claude ile toparlar; önce kendi cümlelerini yaz.",
+    how: "100–200 kelime. Sırayla: kullanıcı kim, bugün sorunu nasıl çözüyor, ürün ne yapıyor, ilk sürümde neler VAR ve neler YOK, başarı ölçütü. AI düğmeleri açıldığında 'Güçlendir' bunu toparlar; önce kendi cümlelerini yaz.",
     good: "Ev sahibi kiracıyı ekler, sözleşmeyi yükler; sistem her ay hatırlatır, ödemeyi Iyzico linkiyle alır, geciken için otomatik ihtar taslağı hazırlar. İlk sürümde muhasebe entegrasyonu yok…",
     bad: "Modern, hızlı ve kullanıcı dostu bir platform olacak. Her şeyi yapabilecek.",
   },
@@ -101,7 +101,7 @@ export const FIELD_GUIDE: FieldGuide[] = [
     field: "Uzmanlar",
     step: 4,
     what: "Her uzman prompt'a kısa bir brif ekler: görevi, teslim edecekleri ve 'bitti sayılır' ölçütü.",
-    how: "3–5 uzman ideal (Free'de 3, Pro'da 12). Çekirdek: CTO + PM + Design. Ürün tipine göre ekle: AI ürünüyse AI Engineer, fintech ise Security, pazaryeriyse Monetization, içerik ürünüyse SEO/AEO.",
+    how: "3–5 uzman ideal (Free'de 3, Pro'da 18). Çekirdek: CTO + PM + Design. Ürün tipine göre ekle: AI ürünüyse AI Engineer, fintech ise Security, pazaryeriyse Monetization, içerik ürünüyse SEO/AEO.",
     good: "CTO, PM, Design, Security, Monetization (fintech için)",
     bad: "Yalnız CTO (PRD ve tasarım kararları eksik kalır)",
   },
@@ -143,7 +143,7 @@ export function llmsTxt(): string {
   lines.push("1. Idea & vision: name, one-line pitch, description (100–200 words), audience (role, pain, budget), competitors, USP, monetization.");
   lines.push("2. Stack: 7 layers (frontend, backend, database, auth, AI, realtime/infra, search) — picking a project type loads its recommended stack, features and experts.");
   lines.push("3. Features & payments: 5–12 features for v1, payment providers (Stripe, Lemon Squeezy, Paddle, Iyzico, PayTR…), compliance (KVKK/GDPR, SOC2, 3D Secure, e-Fatura, PCI).");
-  lines.push("4. Experts & generate: pick 3–5 experts (Free: 3, Pro: 12), output format, language → copy / download / share.");
+  lines.push("4. Experts & generate: pick 3–5 experts (Free: 3, Pro: 18), output format, language → copy / download / share.");
   lines.push("");
   lines.push("## Filling the fields well (summary)");
   for (const f of FIELD_GUIDE) lines.push(`- ${f.field} (step ${f.step}): ${f.how} Good: "${f.good}". Avoid: "${f.bad}".`);
@@ -174,13 +174,14 @@ export function llmsTxt(): string {
   }
   lines.push("");
   lines.push("## Plans");
-  lines.push("- Free: 3 experts, 2 formats (ChatGPT Markdown, Claude XML), 5 AI credits/day (visitors without an account: 3), project library, share pages. No card.");
-  lines.push("- Monster Pro ($29/mo or $290/yr): 18 experts, Mega Chain, 5 formats, project files for coding agents (AGENTS.md, CLAUDE.md, .claude/agents, Cursor rules, Copilot instructions, Task Master PRD), Export to Builders, 1,000 AI credits/month (enhance 1, stack suggestion 1, refine 3; max 150/day).");
+  lines.push("- Free: 3 experts, 2 formats (ChatGPT Markdown, Claude XML), unlimited prompt generation, project library, share pages. No card.");
+  lines.push("- Monster Pro ($29/mo or $290/yr): 18 experts, Mega Chain, 5 formats, project files for coding agents (AGENTS.md, CLAUDE.md, .claude/agents, Cursor rules, Copilot instructions, Task Master PRD), Export to Builders.");
+  lines.push("- AI buttons (enhance a description, suggest a stack, refine a prompt): coming soon. Prompt generation is deterministic, unlimited and free on every plan.");
   lines.push("");
   lines.push("## MCP server (Streamable HTTP)");
   lines.push(`- Endpoint: ${SITE}/api/mcp  — works without a key (Free plan); add "Authorization: Bearer pm_live_…" for your plan, refine and file exports. Keys: ${SITE}/account/api`);
   lines.push(`- Claude Code: claude mcp add --transport http prompt-monster ${SITE}/api/mcp --header "Authorization: Bearer <key>"`);
-  lines.push("- Tools: list_project_types, get_type_preset, list_experts, generate_build_prompt (free, deterministic), export_files (Pro: AGENTS.md, CLAUDE.md, .claude/agents/*.md, .cursor/rules/*.mdc, .cursorrules, .github/copilot-instructions.md, .taskmaster/docs/prd.txt, prompt-monster.json), get_shared_prompt, refine_prompt (key, 3 AI credits).");
+  lines.push("- Tools: list_project_types, get_type_preset, list_experts, generate_build_prompt (free, deterministic), export_files (Pro: AGENTS.md, CLAUDE.md, .claude/agents/*.md, .cursor/rules/*.mdc, .cursorrules, .github/copilot-instructions.md, .taskmaster/docs/prd.txt, prompt-monster.json), get_shared_prompt, refine_prompt (key; AI credits, available once the AI buttons open).");
   lines.push("- Prompt: new_project (idea → master build prompt; in Claude Code: /mcp__prompt-monster__new_project).");
   lines.push("");
   lines.push("## REST API");

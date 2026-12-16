@@ -1,9 +1,9 @@
 "use client";
 
-import { ChevronDown, ChevronUp } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { ArrowRight, ChevronDown, ChevronUp } from "lucide-react";
+import { useEffect, useState } from "react";
 import { DEFAULT_STATE, DEFAULT_STATE_EN } from "@/lib/data";
-import { coachInput, type CoachState } from "@/lib/input-coach";
+import { coachBand, type CoachResult, type CoachState } from "@/lib/input-coach";
 import { track } from "@/lib/track";
 import type { StudioState } from "@/lib/types";
 import { cx } from "./ui";
@@ -12,24 +12,27 @@ import { useT } from "./useT";
 const COLLAPSE_KEY = "pm.coach.collapsed";
 
 /**
- * Girdi Koçu / Input Coach (#47): a step 1 checklist with a 0–100 input score, concrete tips and
- * one-click example ideas. Scoring lives in src/lib/input-coach.ts; it does not touch the "Quality" meter.
+ * Girdi Koçu / Input Coach (#47): the checklist behind the Studio's one quality score (0–100), with concrete tips
+ * and one-click example ideas. Scoring lives in src/lib/input-coach.ts and covers all four steps; the step bar and
+ * the output panel show the same number. Items of steps 2–4 link to their step.
  */
 export function InputCoach({
   s,
   patch,
   onNotify,
+  coach,
+  onStep,
 }: {
   s: StudioState;
   patch: (p: Partial<StudioState>) => void;
   /** Shows a short toast in the Studio (optional). */
   onNotify?: (message: string, ms?: number) => void;
+  /** The score and its items, computed once in the Studio for every place that shows it. */
+  coach: CoachResult;
+  onStep: (n: 1 | 2 | 3 | 4) => void;
 }) {
   const t = useT().coach;
-  const { score, items } = useMemo(
-    () => coachInput({ name: s.name, pitch: s.pitch, description: s.description, audience: s.audience, competitors: s.competitors, usp: s.usp }),
-    [s.name, s.pitch, s.description, s.audience, s.competitors, s.usp],
-  );
+  const { score, items } = coach;
 
   // Collapsed state is a per-browser convenience; storage can be unavailable (private mode, embedded views).
   const [collapsed, setCollapsed] = useState(false);
@@ -52,7 +55,8 @@ export function InputCoach({
     });
   };
 
-  const tone = score >= 80 ? "lime" : score >= 50 ? "amber" : "low";
+  const band = coachBand(score);
+  const tone = band === "excellent" || band === "good" ? "lime" : band === "fair" ? "amber" : "low";
   const bodyId = "input-coach-body";
 
   function applyKit(i: number) {
@@ -75,8 +79,9 @@ export function InputCoach({
 
   return (
     <section
+      id="input-coach"
       aria-labelledby="input-coach-title"
-      className="rounded-2xl border border-ink-600 overflow-hidden bg-ink-800 bg-[linear-gradient(180deg,rgba(139,92,246,0.07),rgba(21,21,26,0)_55%)]"
+      className="scroll-mt-[136px] rounded-2xl border border-ink-600 overflow-hidden bg-ink-800 bg-[linear-gradient(180deg,rgba(139,92,246,0.07),rgba(21,21,26,0)_55%)]"
     >
       <div className="px-5 pt-4 pb-3.5 flex items-start gap-3 border-b border-ink-600">
         <div className="w-9 h-9 rounded-xl bg-ink-700 border border-violet grid place-items-center text-base shrink-0" aria-hidden>
@@ -93,6 +98,7 @@ export function InputCoach({
         </div>
         <div className="text-right shrink-0" aria-label={t.scoreAria(score)} role="img">
           <div
+            data-pm="coach-score"
             className={cx(
               "font-mono tabular-nums text-[24px] font-extrabold leading-none",
               tone === "lime" ? "text-lime" : tone === "amber" ? "text-amber-400" : "text-zinc-300",
@@ -101,7 +107,9 @@ export function InputCoach({
             {score}
             <span className="text-[13px] font-semibold text-zinc-500">/100</span>
           </div>
-          <div className="text-[10px] text-zinc-500 tracking-wider uppercase mt-0.5">{t.scoreLabel}</div>
+          <div className="text-[10px] text-zinc-500 tracking-wider uppercase mt-0.5">
+            {t.scoreLabel} · {t.bands[band]}
+          </div>
         </div>
         <button
           type="button"
@@ -126,7 +134,7 @@ export function InputCoach({
         <div id={bodyId} className="px-5 pt-3 pb-4">
           <ul className="divide-y divide-ink-700">
             {items.map((it) => (
-              <li key={it.key} className="flex gap-3 py-2.5">
+              <li key={it.key} className="flex gap-3 py-2.5" data-pm="coach-item" data-key={it.key} data-state={it.state}>
                 <Dot state={it.state} label={t.stateAria[it.state]} />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-baseline gap-2">
@@ -135,6 +143,15 @@ export function InputCoach({
                   </div>
                   <p className={cx("text-[11.5px] leading-snug mt-0.5", it.state === "warn" ? "text-amber-300/80" : "text-zinc-500")}>{t.tips[it.tip]}</p>
                 </div>
+                {it.step !== 1 && it.state !== "pass" && (
+                  <button
+                    type="button"
+                    onClick={() => onStep(it.step)}
+                    className="self-center shrink-0 h-7 px-2.5 rounded-lg border border-ink-600 bg-ink-950 text-[11px] text-zinc-300 hover:border-violet hover:text-white flex items-center gap-1 whitespace-nowrap transition"
+                  >
+                    {t.goToStep(it.step)} <ArrowRight className="w-3 h-3" aria-hidden />
+                  </button>
+                )}
               </li>
             ))}
           </ul>

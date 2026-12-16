@@ -2,7 +2,7 @@
 
 **Fikrini anlat, canavar build prompt'unu yazsın.**
 
-Prompter.Monster, bir ürün fikrini 12 uzman persona (CTO, PM, Design, AI, Monetization, SEO/AEO, DevOps, Security, Copy, Data, QA, Growth) ile
+Prompter.Monster, bir ürün fikrini 18 uzman persona (CTO, PM, Design, Growth, SEO/AEO, DevOps, Security, Copy, Data, AI, QA, Monetization, AI Agent, Automation, Motion & 3D, Performance Marketing, Launch, Mobile & ASO) ile
 **Claude Code, Cursor, Windsurf, v0, Lovable ve Bolt**'a doğrudan yapıştırılacak *master build prompt*'lara çeviren bir web uygulamasıdır.
 Mimari, özellik matrisi, ödeme akışı (Stripe, Iyzico, PayTR…), kısıtlar ve başarı kriterleri dahil.
 
@@ -13,15 +13,15 @@ Mimari, özellik matrisi, ödeme akışı (Stripe, Iyzico, PayTR…), kısıtlar
 ## Özellikler (v3.0 — Faz 1)
 
 - **4 adımlı Studio:** Fikir & Vizyon → Teknoloji & Mimari → Özellikler & Ödeme → Uzmanlar & Üret
-- **24 proje tipi**, 15+ hazır şablon, 7 katmanlı stack seçimi, 30+ özellik, 8 ödeme sağlayıcı, KVKK/GDPR/SOC2 uyum etiketleri
-- **12 uzman canavar** — her biri kendi görev bloğunu prompt'a ekler
+- **28 proje tipi**, 15 hazır şablon, 7 katmanlı stack seçimi, 30+ özellik, 8 ödeme sağlayıcı, KVKK/GDPR/SOC2 uyum etiketleri
+- **18 uzman canavar** — her biri kendi görev bloğunu prompt'a ekler
 - **5 çıktı formatı:** ChatGPT Markdown, Claude XML, Cursor Rules, v0, Lovable/Bolt · **TR / EN**
 - **Mega Chain:** 8 adımlı zincir + tek parça master prompt
-- **Gerçek AI (Claude):** açıklamayı güçlendir (*Enhance*), stack öner, üretilen promptu iyileştir (*streaming*)
+- **AI düğmeleri (yakında):** açıklamayı güçlendir, stack öner, üretilen promptu iyileştir (*streaming*). Sunucuda AI sağlayıcısı tanımlı değilken Studio bunları "yakında" olarak gösterir; prompt üretimi her zaman çalışır
 - **Export:** `.md`, `.json`, `.cursorrules`, `CLAUDE.md`, `.txt` indir; "Export to Builders" ile araç formatında kopyala
 - **Hesap ve kütüphane (Faz 2):** e-posta/şifre veya sihirli bağlantı ile giriş (Supabase Auth), proje kütüphanesi (giriş yapınca Studio'daki değişiklikler kendiliğinden kaydedilir), her üretim bir versiyon olarak saklanır, versiyonlar arasında geçiş, hesaba bağlı günlük AI hakkı (free 3, pro 200)
 - **Paylaşılabilir prompt sayfası (Faz 3.1):** her versiyon "Paylaş" ile herkese açık `/p/<slug>` sayfası olur (kopyala / indir / "Studio'da çatalla"), Open Graph etiketleri ve sitemap ile arama motorlarına açık
-- **Monster Pro (Faz 3.2):** Lemon Squeezy (Merchant of Record) ile $29/ay veya $290/yıl abonelik; `/pricing`, hosted checkout, webhook ile `profiles.plan` güncellemesi, müşteri portalı. Free: 3 uzman, 2 format, günde 3 AI çağrısı; Pro: 12 uzman, Mega Chain, 5 format, Export to Builders, günde 200 AI çağrısı (`src/lib/plans.ts`)
+- **Monster Pro (Faz 3.2):** Lemon Squeezy (Merchant of Record) ile $29/ay veya $290/yıl abonelik; `/pricing`, hosted checkout, webhook ile `profiles.plan` güncellemesi, müşteri portalı. Free: 3 uzman, 2 format; Pro: 18 uzman, Mega Chain, 5 format, Export to Builders, kodlama ajanı dosyaları (`src/lib/plans.ts`). Yönetimdeki "Pro satın alma" anahtarı kapalıyken fiyat sayfası "Pro açılınca haber ver" gösterir
 - **Programmatic SEO (Faz 3.2):** 22 proje tipi için statik landing sayfası `/prompt/<slug>` (önerilen uzmanlar, stack, özellikler, kısaltılmış örnek prompt, SSS + FAQPage/Breadcrumb JSON-LD) ve `/prompt` hub'ı; her sayfa Studio'yu `?type=<id>` ile o tipin ön ayarlarıyla açar
 - Kayıt gerektirmez; ziyaretçi projesi tarayıcıda saklanır, günlük ücretsiz AI hakkı IP bazlı (varsayılan 3)
 - SEO: landing sayfası, `sitemap.xml`, `robots.txt`, Open Graph
@@ -100,7 +100,7 @@ src/
   middleware.ts           # Supabase oturum yenileme + /library koruması
   lib/
     supabase/             # browser/server/middleware istemcileri
-    data.ts               # proje tipleri, stack, özellikler, ödeme, 12 uzman, varsayılan proje
+    data.ts               # proje tipleri, stack, özellikler, ödeme, 18 uzman, varsayılan proje
     plans.ts              # Free/Pro yetkileri (uzman sayısı, formatlar, Mega Chain, builders)
     type-presets.ts       # proje tipi başına önerilen uzman/özellik/ödeme/stack (Studio ?type=)
     seo-types.ts, seo.ts  # /prompt/[slug] sayfa içerikleri ve yardımcıları
@@ -134,7 +134,7 @@ Hata/öneri için Issues. Lisans: bkz. `LICENSE`.
 ## English
 
 **Prompter.Monster** turns a product idea into expert-grade *master build prompts* for AI coding tools (Claude Code, Cursor, Windsurf, v0, Lovable, Bolt).
-Twelve expert personas each add their own task block; output includes architecture, feature matrix, payment flow, constraints and success criteria.
+Eighteen expert personas each add their own task block; output includes architecture, feature matrix, payment flow, constraints and success criteria.
 
 **Run locally:** `npm install && cp .env.example .env.local && npm run dev` — add `ANTHROPIC_API_KEY` to enable the AI features (Enhance, stack suggestion, prompt refinement).
 Without a key the app still works in template mode.

@@ -74,22 +74,41 @@ export const PROJECT_CATEGORIES: ProjectCategory[] = [
 
 export const ALL_PROJECT_TYPES = PROJECT_CATEGORIES.flatMap((c) => c.items);
 
-export const TEMPLATES = [
-  "Linear Clone",
-  "Notion AI",
-  "Shopify Headless",
-  "Uber Eats Clone",
-  "Cal.com Clone",
-  "Product Hunt Clone",
-  "Framer Sites Clone",
-  "Stripe Dashboard",
-  "Superhuman Clone",
-  "Loom + Vimeo",
-  "Gumroad Clone",
-  "Substack Clone",
-  "Raycast AI",
-  "Retool Clone",
-  "Vercel Clone",
+/**
+ * Ready-made projects of the Studio ("Hazır şablonlar"): the label shown in the menu and the project type each one
+ * builds on. What a template fills in (idea text, stack, features, experts) lives in templates.ts, which the Studio
+ * loads when a template is first used.
+ */
+export interface TemplateRef {
+  id: string;
+  /** Project type whose recommendation the template starts from. */
+  type: string;
+  tr: string;
+  en: string;
+}
+
+export const TEMPLATES: TemplateRef[] = [
+  { id: "linear", type: "saas-dash", tr: "Linear tarzı iş takibi", en: "Linear-style issue tracker" },
+  { id: "notion", type: "ai-wrapper", tr: "Notion tarzı AI wiki", en: "Notion-style AI wiki" },
+  { id: "shopify", type: "headless", tr: "Shopify tarzı online mağaza", en: "Shopify-style online store" },
+  { id: "ubereats", type: "ondemand", tr: "Uber Eats tarzı yemek siparişi", en: "Uber Eats-style food delivery" },
+  { id: "calcom", type: "booking", tr: "Cal.com tarzı randevu", en: "Cal.com-style scheduling" },
+  { id: "producthunt", type: "social", tr: "Product Hunt tarzı topluluk", en: "Product Hunt-style community" },
+  { id: "framer", type: "nocode", tr: "Framer tarzı site oluşturucu", en: "Framer-style site builder" },
+  { id: "stripe", type: "invoice", tr: "Stripe tarzı ödeme paneli", en: "Stripe-style payments dashboard" },
+  { id: "superhuman", type: "saas-dash", tr: "Superhuman tarzı e-posta", en: "Superhuman-style email" },
+  { id: "loom", type: "plg", tr: "Loom tarzı video mesaj", en: "Loom-style video messaging" },
+  { id: "gumroad", type: "creator", tr: "Gumroad tarzı dijital satış", en: "Gumroad-style digital sales" },
+  { id: "substack", type: "creator", tr: "Substack tarzı bülten", en: "Substack-style newsletter" },
+  { id: "raycast", type: "ai-wrapper", tr: "Raycast tarzı AI komut paleti", en: "Raycast-style AI command palette" },
+  { id: "retool", type: "nocode", tr: "Retool tarzı iç araç oluşturucu", en: "Retool-style internal tools" },
+  { id: "vercel", type: "saas-dash", tr: "Vercel tarzı deploy platformu", en: "Vercel-style deploy platform" },
+  // Turkey pack: products built for the Turkish market (iyzico/PayTR, e-Fatura, KVKK).
+  { id: "trendyol", type: "marketplace", tr: "Trendyol tarzı pazaryeri", en: "Multi-vendor marketplace (Trendyol-style)" },
+  { id: "getir", type: "ondemand", tr: "Getir tarzı hızlı market", en: "15-minute grocery delivery (Getir-style)" },
+  { id: "parasut", type: "invoice", tr: "Paraşüt tarzı ön muhasebe", en: "Small-business bookkeeping (Parasut-style)" },
+  { id: "sahibinden", type: "marketplace", tr: "Sahibinden tarzı ilan sitesi", en: "Classifieds site (Sahibinden-style)" },
+  { id: "armut", type: "marketplace", tr: "Armut tarzı hizmet pazaryeri", en: "Local services marketplace (Armut-style)" },
 ];
 
 export const STACK = {
