@@ -22,6 +22,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.31",
+    date: "2026-12-26",
+    title: "Planı kendi proje aracına aktar: CSV, kontrol listesi, JSON, webhook",
+    items: [
+      "Proje alanı → Plan altına 'Planı kendi aracına aktar': başlangıç tarihi seçilir, görevler iş günü takvimine yerleşir (hafta sonu atlanır), 'yalnızca MVP' seçeneği. src/lib/plan-export.ts.",
+      "CSV (Summary, Description, Status, Phase, Estimate, Start date, Due date, Depends on, Labels; içe aktarma ekranında eşleştirilir), Markdown kontrol listesi (Notion / GitHub'a yapıştırınca yapılacaklar), JSON, webhook (Zapier / Make / n8n).",
+      "StartHub'a doğrudan aktarma, ürün yayına çıkınca. Testler: tests/plan-export.test.ts.",
+    ],
+    public: {
+      tr: { title: "Planı kendi aracına aktar", items: ["Proje planını tarihleriyle CSV, kontrol listesi ya da JSON olarak indir; webhook ile Zapier, Make veya n8n'e gönder."] },
+      en: { title: "Send the plan to your own tool", items: ["Download the project plan with dates as CSV, a checklist or JSON, or send it to Zapier, Make or n8n by webhook."] },
+    },
+  },
+  {
     version: "4.30",
     date: "2026-12-26",
     title: "Sosyal medya paketi ve kendi aracına gönderme: Mentalist, webhook, CSV / JSON",

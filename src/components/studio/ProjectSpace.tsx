@@ -11,6 +11,7 @@ import { lineDiff } from "@/lib/line-diff";
 import { buildPlan, changePrompt, offerDraft, prTemplate, taskPrompt, verifyPrompt, TASK_STATUSES, type PlanTask, type TaskStatus } from "@/lib/project-plan";
 import { slugify } from "@/lib/prompt-shared";
 import type { StudioState } from "@/lib/types";
+import { addWorkdays, planChecklist, planCsv, planRows } from "@/lib/plan-export";
 import { socialPack, SOCIAL_PLATFORMS, todayIn, type SocialPlatform } from "@/lib/social-pack";
 import { MENTALIST_DEFAULT_URL, mentalistAccounts, normalizeBase, platformOf, sendToMentalist, sendToWebhook, type MentalistAccount } from "@/lib/social-send";
 import { videoPack, VIDEO_TOOLS, type VideoAspect, type VideoDuration, type VideoTone, type VideoTool } from "@/lib/video-pack";
@@ -518,6 +519,7 @@ export default function ProjectSpace({ s, locale, projectId, signedIn, versions,
               })}
           </ol>
           <p className="mt-3 text-[12px] text-zinc-500">{c.estimateNote}</p>
+          <PlanExport s={s} plan={plan} statusOf={statusOf} locale={locale} fileBase={fileBase} />
         </div>
       )}
 
@@ -1241,6 +1243,112 @@ function SocialPackView({ s, c, locale, fileBase }: { s: StudioState; c: (typeof
         </div>
         <p className="text-[11px] text-zinc-500">{t.soon}</p>
       </div>
+    </div>
+  );
+}
+
+const PLAN_EXPORT_COPY = {
+  tr: {
+    title: "Planı kendi aracına aktar",
+    intro: "Görevleri tarihleriyle birlikte dışa aktar. Jira, Asana, ClickUp, monday.com gibi araçlar CSV içe aktarır (sütunları içe aktarma ekranında eşleştirirsin). Kontrol listesi Notion'a ya da GitHub'a yapıştırınca her görev bir yapılacak olur.",
+    start: "Başlangıç",
+    onlyMvp: "Yalnızca MVP",
+    checklist: "Kontrol listesi (.md)",
+    copyChecklist: "Kontrol listesini kopyala",
+    webhook: "Webhook (her araç)",
+    webhookDesc: "Zapier, Make, n8n ya da kendi sunucun: planın tamamı tek istekte JSON olarak gider; oradan her araçta görev açabilirsin.",
+    send: "Gönder",
+    done: "İstek gönderildi. Aracının geçmişinden geldiğini kontrol et.",
+    error: "Gönderilemedi. Adres https ile başlamalı.",
+    soon: "Yakında: StartHub'a doğrudan aktarma.",
+  },
+  en: {
+    title: "Send the plan to your own tool",
+    intro: "Export the tasks with dates. Tools such as Jira, Asana, ClickUp and monday.com import CSV (you match the columns on their import screen). The checklist turns into one to-do per task when pasted into Notion or GitHub.",
+    start: "Start",
+    onlyMvp: "MVP only",
+    checklist: "Checklist (.md)",
+    copyChecklist: "Copy checklist",
+    webhook: "Webhook (any tool)",
+    webhookDesc: "Zapier, Make, n8n or your own server: the whole plan goes as JSON in one request, and you can open tasks in any tool from there.",
+    send: "Send",
+    done: "Request sent. Check your tool's history to confirm it arrived.",
+    error: "Couldn't send. The address must start with https.",
+    soon: "Coming soon: direct export to StartHub.",
+  },
+};
+
+function PlanExport({ s, plan, statusOf, locale, fileBase }: { s: StudioState; plan: ReturnType<typeof buildPlan>; statusOf: (id: string) => TaskStatus; locale: "tr" | "en"; fileBase: string }) {
+  const t = PLAN_EXPORT_COPY[locale];
+  const next = useMemo(() => addWorkdays(todayIn("Europe/Istanbul"), 1), []);
+  const [start, setStart] = useState(next);
+  const [mvp, setMvp] = useState(false);
+  const [hook, setHook] = useState("");
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const safeStart = /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : next;
+  const rows = planRows(s, plan, statusOf, safeStart, mvp);
+  const lang = s.lang === "EN" ? "EN" : "TR";
+  const btn = "h-9 px-3 rounded-lg bg-ink-800 border border-ink-600 text-[12px] font-semibold inline-flex items-center gap-1.5";
+  const checklist = () => planChecklist(s, rows);
+  return (
+    <div className="mt-5 rounded-2xl bg-ink-900 border border-ink-600 p-4 space-y-3" data-pm="plan-export">
+      <div>
+        <h3 className="text-[14px] font-bold">{t.title}</h3>
+        <p className="text-[12px] text-zinc-500 mt-0.5">{t.intro}</p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[11px] uppercase tracking-wider text-zinc-500">{t.start}</span>
+        <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className="h-8 rounded-lg bg-ink-950 border border-ink-600 px-2 text-[12px] text-white [color-scheme:dark]" />
+        <label className="ml-2 inline-flex items-center gap-1.5 text-[12px] text-zinc-400">
+          <input type="checkbox" checked={mvp} onChange={(e) => setMvp(e.target.checked)} /> {t.onlyMvp}
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={btn} onClick={() => downloadText(`${fileBase}-plan.csv`, "\ufeff" + planCsv(rows, lang), "text/csv;charset=utf-8")}>
+          <Download className="w-3.5 h-3.5" aria-hidden /> CSV
+        </button>
+        <button type="button" className={btn} onClick={() => downloadText(`${fileBase}-plan.md`, checklist(), "text/markdown;charset=utf-8")}>
+          <Download className="w-3.5 h-3.5" aria-hidden /> {t.checklist}
+        </button>
+        <button type="button" className={btn} onClick={() => downloadText(`${fileBase}-plan.json`, JSON.stringify({ project: s.name, start: safeStart, tasks: rows }, null, 2), "application/json")}>
+          <Download className="w-3.5 h-3.5" aria-hidden /> JSON
+        </button>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => {
+            void navigator.clipboard.writeText(checklist()).then(() => {
+              setCopied(true);
+              window.setTimeout(() => setCopied(false), 1500);
+            });
+          }}
+        >
+          {copied ? <Check className="w-3.5 h-3.5" aria-hidden /> : <ClipboardCopy className="w-3.5 h-3.5" aria-hidden />} {t.copyChecklist}
+        </button>
+      </div>
+      <div className="rounded-xl border border-ink-600 p-3 space-y-2" data-pm="plan-webhook">
+        <span className="text-[13px] font-bold">{t.webhook}</span>
+        <p className="text-[12px] text-zinc-400">{t.webhookDesc}</p>
+        <div className="flex flex-col sm:flex-row gap-2">
+          <input value={hook} onChange={(e) => setHook(e.target.value)} placeholder="https://hooks.zapier.com/…" className="h-9 w-full rounded-lg bg-ink-950 border border-ink-600 px-3 text-[13px] text-white placeholder:text-zinc-600 focus:outline-none focus:border-zinc-400" />
+          <button
+            type="button"
+            disabled={!hook.trim()}
+            className="h-9 px-3 shrink-0 rounded-lg bg-white text-black text-[12px] font-bold disabled:opacity-40"
+            onClick={() => {
+              setMsg(null);
+              sendToWebhook(hook.trim(), { source: "prompter.monster", type: "project_plan", project: { name: s.name, pitch: s.pitch }, start: safeStart, tasks: rows })
+                .then(() => setMsg({ ok: true, text: t.done }))
+                .catch(() => setMsg({ ok: false, text: t.error }));
+            }}
+          >
+            {t.send}
+          </button>
+        </div>
+        {msg && <p className={`text-[12px] ${msg.ok ? "text-lime-300" : "text-amber-300"}`} role="status">{msg.text}</p>}
+      </div>
+      <p className="text-[11px] text-zinc-500">{t.soon}</p>
     </div>
   );
 }
