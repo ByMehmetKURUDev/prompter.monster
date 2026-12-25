@@ -14,6 +14,7 @@ import type { StudioState } from "@/lib/types";
 import { addWorkdays, planChecklist, planCsv, planRows } from "@/lib/plan-export";
 import { socialPack, SOCIAL_PLATFORMS, todayIn, type SocialPlatform } from "@/lib/social-pack";
 import { MENTALIST_DEFAULT_URL, mentalistAccounts, normalizeBase, platformOf, sendToMentalist, sendToWebhook, type MentalistAccount } from "@/lib/social-send";
+import { higgsfieldScript } from "@/lib/higgsfield-script";
 import { videoPack, VIDEO_TOOLS, type VideoAspect, type VideoDuration, type VideoTone, type VideoTool } from "@/lib/video-pack";
 
 /**
@@ -931,6 +932,7 @@ function VideoPackView({ s, c, fileBase }: { s: StudioState; c: (typeof COPY)["t
       >
         <Download className="w-4 h-4" aria-hidden /> {c.vDownload}
       </button>
+      <HiggsfieldRun pack={pack} aspect={aspect} lang={s.lang === "EN" ? "EN" : "TR"} locale={c === COPY.en ? "en" : "tr"} fileBase={fileBase} c={c} />
     </div>
   );
 }
@@ -1356,6 +1358,68 @@ function PlanExport({ s, plan, statusOf, locale, fileBase }: { s: StudioState; p
         {msg && <p className={`text-[12px] ${msg.ok ? "text-lime-300" : "text-amber-300"}`} role="status">{msg.text}</p>}
       </div>
       <p className="text-[11px] text-zinc-500">{t.soon}</p>
+    </div>
+  );
+}
+
+const HF_COPY = {
+  tr: {
+    title: "Higgsfield ile üret (kendi anahtarınla)",
+    intro: "Higgsfield'ın API anahtarı tarayıcıya açık değil, yalnızca sunucu ya da bilgisayar tarafında kullanılabiliyor. Anahtarın bizim sunucumuzdan geçmesin diye üretim senin bilgisayarında çalışır: tek bir dosya indirirsin, tüm sahneleri sırayla üretip MP4 olarak kaydeder. Ücret Higgsfield bakiyenden düşer; bize bir şey ödemezsin, biz anahtarını hiç görmeyiz.",
+    download: "Üretim dosyasını indir (.mjs)",
+    steps: [
+      "Higgsfield Console'da (console.higgsfield.ai) bir API anahtarı oluştur; anahtar kimliği (ID) ve gizli anahtar (secret) verir.",
+      "Bilgisayarında Node.js 18 ya da üstü olsun (nodejs.org).",
+      "İndirdiğin dosyanın olduğu klasörde aşağıdaki komutu çalıştır. Sahne sayısını ve süreyi gösterip onay ister; onay vermeden hiçbir istek gitmez.",
+    ],
+    mac: "macOS / Linux",
+    win: "Windows (PowerShell)",
+    flags: "İsteğe bağlı: --resolution=1080p, --audio (ses üret), --model=<başka Higgsfield uç noktası>. Varsayılan model Seedance 2.0, 720p, sessiz.",
+    manual: "Elle üretmek istersen yukarıdaki sahne promptlarını Higgsfield'a tek tek yapıştırabilirsin.",
+  },
+  en: {
+    title: "Generate with Higgsfield (your own key)",
+    intro: "Higgsfield's API key isn't open to browsers; it can only be used server-side or on a computer. So your key never passes through our server, generation runs on your own computer: download one file and it generates every scene in order and saves them as MP4. It's charged to your Higgsfield balance; you pay us nothing and we never see your key.",
+    download: "Download the generation file (.mjs)",
+    steps: [
+      "Create an API key in Higgsfield Console (console.higgsfield.ai); you get a key ID and a secret.",
+      "Have Node.js 18 or newer on your computer (nodejs.org).",
+      "Run the command below in the folder with the downloaded file. It shows the scene count and length and asks you to confirm; nothing is sent before you do.",
+    ],
+    mac: "macOS / Linux",
+    win: "Windows (PowerShell)",
+    flags: "Optional: --resolution=1080p, --audio (generate sound), --model=<another Higgsfield endpoint>. Default model Seedance 2.0, 720p, silent.",
+    manual: "To do it by hand, paste the scene prompts above into Higgsfield one by one.",
+  },
+};
+
+function HiggsfieldRun({ pack, aspect, lang, locale, fileBase, c }: { pack: ReturnType<typeof videoPack>; aspect: VideoAspect; lang: "TR" | "EN"; locale: "tr" | "en"; fileBase: string; c: (typeof COPY)["tr"] }) {
+  const t = HF_COPY[locale];
+  const file = `${fileBase}-higgsfield.mjs`;
+  const mac = `HF_API_KEY_ID=... HF_API_KEY_SECRET=... node ${file}`;
+  const win = `$env:HF_API_KEY_ID="..."; $env:HF_API_KEY_SECRET="..."; node ${file}`;
+  return (
+    <div className="rounded-2xl bg-ink-900 border border-ink-600 p-4 space-y-3" data-pm="higgsfield-run">
+      <div>
+        <h3 className="text-[14px] font-bold">{t.title}</h3>
+        <p className="text-[12px] text-zinc-400 mt-1">{t.intro}</p>
+      </div>
+      <button
+        type="button"
+        onClick={() => downloadText(file, higgsfieldScript(pack, { slug: fileBase, aspect, lang }), "text/javascript;charset=utf-8")}
+        className="h-10 px-4 rounded-xl bg-lime-400 text-black text-[13px] font-bold inline-flex items-center gap-2"
+      >
+        <Download className="w-4 h-4" aria-hidden /> {t.download}
+      </button>
+      <ol className="list-decimal pl-5 space-y-1 text-[12px] text-zinc-400">
+        {t.steps.map((x) => (
+          <li key={x}>{x}</li>
+        ))}
+      </ol>
+      <Block title={t.mac} text={mac} c={c} />
+      <Block title={t.win} text={win} c={c} />
+      <p className="text-[11px] text-zinc-500">{t.flags}</p>
+      <p className="text-[11px] text-zinc-500">{t.manual}</p>
     </div>
   );
 }

@@ -22,6 +22,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.33",
+    date: "2026-12-26",
+    title: "Higgsfield ile üret: kendi anahtarınla, kendi bilgisayarında, anahtar bize gelmez",
+    items: [
+      "Proje alanı → Video altına 'Higgsfield ile üret': tek bir Node.js dosyası (src/lib/higgsfield-script.ts) iner; HF_API_KEY_ID / HF_API_KEY_SECRET ortam değişkenleriyle tüm sahneleri sırayla üretir (POST model uç noktası → /requests/{id}/status yoklama → MP4 indirme), önce sahne sayısı ve süreyle onay ister.",
+      "Neden bilgisayarda: Higgsfield API'si tarayıcıya kapalı (CORS yok) ve anahtar sunucu tarafı için; anahtarı sunucumuzdan geçirmemek için. Sahne başına sabit Idempotency-Key: ağ hatasından sonra tekrar çalıştırmak iki kez ödetmez. Varsayılan Seedance 2.0, 720p, sessiz; --model, --resolution, --audio seçenekleri.",
+      "Testler: tests/higgsfield-script.test.ts (geçerli JS, anahtarsız çıkış, sahte Higgsfield sunucusunda uçtan uca üretim).",
+    ],
+    public: {
+      tr: { title: "Higgsfield ile üret", items: ["Tanıtım videosu paketinin tüm sahnelerini kendi Higgsfield anahtarınla, kendi bilgisayarında tek komutla üret. Anahtarın bize gelmez."] },
+      en: { title: "Generate with Higgsfield", items: ["Generate every scene of the promo video pack with your own Higgsfield key on your own computer in one command. Your key never reaches us."] },
+    },
+  },
+  {
     version: "4.32",
     date: "2026-12-26",
     title: "Monster Max satışa hazır (kapalı), sosyal pakete Facebook ve görsel adresi",
