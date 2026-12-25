@@ -22,6 +22,36 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.28",
+    date: "2026-12-25",
+    title: "Fikir kutusu: dosya ekle, GitHub'dan içe aktar, Plan modu, gelişmiş ayarlar, sesle yazma",
+    items: [
+      "Kutudaki '+' menüsü: Dosya ekle (metin ve kod dosyaları tarayıcıda okunur, toplam 8.000 karakter), GitHub'dan içe aktar (herkese açık deponun açıklaması, dili, konuları ve README'si; GitHub API'si tarayıcıdan, anahtarsız), Plan modu (Studio Proje alanı → Plan sekmesinde açılır), Gelişmiş ayarlar (çıktı dili TR/EN, format ChatGPT Markdown / Claude XML).",
+      "Ekler, depo adı, plan modu ve ayarlar src/lib/idea-handoff.ts ile sessionStorage'dan (yalnız bu sekme) Studio'ya geçer; ekler Studio'da 'Açıklama' alanına yazılır. Sunucuya hiçbir şey gitmez.",
+      "Mikrofon düğmesi (Web Speech API, tr-TR / en-US): konuştukça kutu dolar; desteklemeyen tarayıcıda düğme görünmez. Not: ses tanımayı tarayıcı yapar (Chrome'da Google).",
+      "idea_start olayına plan ve ek bilgisi eklendi. Testler: parseGithubRepo, TEXT_FILE.",
+    ],
+    public: {
+      tr: { title: "Fikir kutusuna dosya, GitHub, Plan modu ve sesle yazma", items: ["Fikrine dosya ekleyebilir ya da GitHub deposunu içe aktarabilirsin.", "Plan modu açıkken doğrudan görevler, sıra ve MVP süresiyle proje planı açılır.", "Mikrofona basıp fikrini sesle anlatabilirsin."] },
+      en: { title: "Files, GitHub, Plan mode and dictation in the idea box", items: ["Attach a file to your idea or import a GitHub repository.", "With Plan mode on, you land on the project plan with tasks, order and MVP time.", "Press the microphone and describe your idea out loud."] },
+    },
+  },
+  {
+    version: "4.27",
+    date: "2026-12-25",
+    title: "Ana sayfada fikir kutusu: yaz, Studio planı ve promptu hazırlasın",
+    items: [
+      "Ana sayfa hero'suna fikir kutusu (IdeaBox): Web uygulaması / Mobil uygulama / AI ajanı / Açılış sayfası sekmeleri, 600 karakterlik alan, Enter ile gönder, 5 örnek fikir düğmesi (TR/EN).",
+      "Gönderince /studio?idea=…&kind=… açılır: src/lib/idea-detect.ts metinden proje tipini anahtar kelimeyle seçer (AI yok, ağ yok); tipin uzmanları, stack'i ve özellikleri yüklenir, fikir pitch'e, kısa hali ada yazılır, 4. adımda çıktı kendiliğinden üretilir. Fikir sunucuya gönderilmez; adres çubuğundan hemen silinir.",
+      "Yeni ölçüm olayı idea_start (proje tipi ve sekme; metin sayılmaz). Sol menüdeki 'AI düğmeleri yakında' başlığı 'AI düğmeleri ücretsiz' oldu.",
+      "Testler: tests/idea-detect.test.ts (tip seçimi, sekme önceliği, her tipin preset'i olması, ad kısaltma).",
+    ],
+    public: {
+      tr: { title: "Fikrini yaz, plan ve prompt hazır", items: ["Ana sayfadaki kutuya fikrini yaz: proje tipi otomatik seçilir, Studio planı ve build promptunu hemen hazırlar. Ücretsiz, kayıt gerekmez; fikrin tarayıcında kalır."] },
+      en: { title: "Type your idea, get the plan and prompt", items: ["Type your idea into the box on the home page: the project type is picked for you and the Studio prepares the plan and build prompt right away. Free, no sign-up; your idea stays in your browser."] },
+    },
+  },
+  {
     version: "4.26",
     date: "2026-12-17",
     title: "Fiyat sayfası: Monster Max ($59) ve kendi anahtarınla ücretsiz AI",

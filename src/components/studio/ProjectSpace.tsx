@@ -251,9 +251,9 @@ const STATUS_STYLE: Record<TaskStatus, string> = {
   blocked: "bg-rose-500/15 text-rose-300 border-rose-500/40",
 };
 
-export default function ProjectSpace({ s, locale, projectId, signedIn, versions }: { s: StudioState; locale: "tr" | "en"; projectId: string | null; signedIn: boolean; versions: VersionRow[] }) {
+export default function ProjectSpace({ s, locale, projectId, signedIn, versions, initialTab = "overview" }: { s: StudioState; locale: "tr" | "en"; projectId: string | null; signedIn: boolean; versions: VersionRow[]; initialTab?: Tab }) {
   const c = COPY[locale];
-  const [tab, setTab] = useState<Tab>("overview");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const plan = useMemo(() => buildPlan(s), [s]);
   const storeKey = `pm.tasks.${projectId ?? "draft"}`;
   const [local, setLocal] = useLocalJson<StatusMap>(storeKey, {});

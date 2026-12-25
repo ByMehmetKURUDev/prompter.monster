@@ -17,6 +17,8 @@ import { projectTypeName, setPromptEngine, type PromptEngine } from "@/lib/promp
 import type { StudioText } from "@/lib/studio-i18n";
 import { track } from "@/lib/track";
 import { presetPatch, quickStartState, stackPatch } from "@/lib/type-presets";
+import { detectType, IDEA_MAX, nameFromIdea, type IdeaKind } from "@/lib/idea-detect";
+import { takeHandoff } from "@/lib/idea-handoff";
 import type { StudioState, TeamRules } from "@/lib/types";
 import { Footer } from "./Footer";
 import { Nav } from "./Nav";
@@ -123,6 +125,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [aiConnectOpen, setAiConnectOpen] = useState(false);
   const [view, setView] = useState<"build" | "project">("build");
+  const [projectTab, setProjectTab] = useState<"overview" | "plan">("overview");
   /** Provider label of the user's own AI key (kept in this browser only), null when none is connected. */
   const [ownKey, setOwnKey] = useState<string | null>(null);
   useEffect(() => {
@@ -285,6 +288,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
 
   // A type quick start (?type=) has just shown its own toast: trim quietly instead of stacking a second one.
   const quietTrimUntil = useRef(0);
+  const autoGenerate = useRef(false);
 
   // Once we know the plan, bring a loaded/forked/default state within the Free limits.
   useEffect(() => {
@@ -596,6 +600,11 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
     const type = sp.get("type");
     const preset = type ? quickStartState(type, locale === "en" ? "EN" : "TR") : null;
     const template = sp.get("template");
+    // ?idea=<text>&kind=web|mobile|agent|landing — from the home page idea box: pick the type, fill the idea, generate.
+    const idea = (sp.get("idea") ?? "").trim().slice(0, IDEA_MAX);
+    const kindParam = sp.get("kind");
+    const kind: IdeaKind = kindParam === "mobile" || kindParam === "agent" || kindParam === "landing" ? kindParam : "web";
+    const ideaPreset = idea.length >= 3 ? quickStartState(detectType(idea, kind), locale === "en" ? "EN" : "TR") : null;
     if (id) loadProject(id, Number.isFinite(v) && v > 0 ? v : null);
     else if (fork) forkShared(fork);
     else if (template && TEMPLATES.some((x) => x.id === template)) {
@@ -605,6 +614,39 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
       void actionsRef.current.onTemplate(template);
     }
     else if (teamProject) copyTeamProject(teamProject);
+    else if (ideaPreset) {
+      switchContext(null, false);
+      // Attached files, an imported README, Plan mode and the advanced choices come through sessionStorage.
+      const h = takeHandoff();
+      const planMode = sp.get("plan") === "1" || Boolean(h?.plan);
+      load({
+        ...ideaPreset,
+        ...(locale === "en" ? { lang: "EN" as const } : {}),
+        ...(h?.lang ? { lang: h.lang } : {}),
+        ...(h?.format ? { format: h.format } : {}),
+        name: h?.name || nameFromIdea(idea),
+        pitch: idea,
+        ...(h?.extra ? { description: h.extra } : {}),
+        step: 4,
+      });
+      if (planMode) {
+        setProjectTab("plan");
+        setView("project");
+      }
+      setVersions([]);
+      setActiveVersion(null);
+      setReleased(false);
+      setRefined({});
+      const url = new URL(window.location.href);
+      url.searchParams.delete("idea");
+      url.searchParams.delete("kind");
+      url.searchParams.delete("plan");
+      window.history.replaceState(null, "", url.toString());
+      quietTrimUntil.current = Date.now() + 8000;
+      track("idea_start", { project_type: ideaPreset.projectType, kind, plan: planMode, attachments: h?.extra ? 1 : 0 });
+      say(t.ideaStart(projectTypeName(ideaPreset.projectType)), 6000);
+      autoGenerate.current = true;
+    }
     else if (preset) {
       switchContext(null, false);
       load(locale === "en" ? { ...preset, lang: "EN" } : preset);
@@ -853,6 +895,14 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
       if (me?.user) await save(true); // every generation is stored as a version
     }, 1400);
   };
+
+  // The idea box opens step 4 with the output already released, so the visitor sees a result without clicking.
+  useEffect(() => {
+    if (!autoGenerate.current || s.step !== 4 || !s.pitch) return;
+    autoGenerate.current = false;
+    generate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [s.step, s.pitch]);
 
   /**
    * Picking a project type (sidebar or the step-1 tiles) loads that type's recommended stack, features, experts,
@@ -1173,7 +1223,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
 
           {view === "project" && (
             <div className="px-4 lg:px-8 py-6 max-w-[1100px]">
-              <ProjectSpace s={s} locale={locale === "en" ? "en" : "tr"} projectId={projectId} signedIn={signedIn} versions={versions} />
+              <ProjectSpace s={s} locale={locale === "en" ? "en" : "tr"} projectId={projectId} signedIn={signedIn} versions={versions} initialTab={projectTab} />
             </div>
           )}
           <div className={cx("px-4 lg:px-8 py-6 max-w-[900px]", view === "project" && "hidden")}>

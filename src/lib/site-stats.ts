@@ -17,6 +17,7 @@ export const STAT_EVENTS = [
   "begin_checkout",
   "purchase",
   "pro_interest",
+  "idea_start",
 ] as const;
 export type StatEvent = (typeof STAT_EVENTS)[number];
 

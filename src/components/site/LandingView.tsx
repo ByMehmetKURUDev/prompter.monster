@@ -6,6 +6,7 @@ import { lhref, type Locale } from "@/lib/i18n";
 import { chainSteps } from "@/lib/prompt";
 import { pagesByCategory } from "@/lib/seo";
 import { DeveloperCredit } from "./DeveloperCredit";
+import { IdeaBox } from "./IdeaBox";
 import { LanguageSwitch } from "./LanguageSwitch";
 import { LegalLinks } from "./LegalLinks";
 import { StarterKitsSection } from "./StarterKitsSection";
@@ -172,7 +173,8 @@ export function LandingView({ locale }: { locale: Locale }) {
             <span className="bg-gradient-to-r from-lime to-violet bg-clip-text text-transparent">{c.h1b}</span>
           </h1>
           <p className="mt-6 text-[15px] md:text-[17px] text-zinc-400 max-w-[640px] mx-auto leading-relaxed">{c.sub}</p>
-          <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
+          <IdeaBox locale={locale} />
+          <div className="mt-10 flex flex-col sm:flex-row items-center justify-center gap-3">
             <Link
               href={L("/studio")}
               className="h-12 px-6 rounded-xl bg-gradient-to-r from-lime to-violet text-black font-black tracking-wide flex items-center gap-2 shadow-[0_0_40px_rgba(163,255,18,0.35)] hover:shadow-[0_0_60px_rgba(163,255,18,0.55)] transition"
