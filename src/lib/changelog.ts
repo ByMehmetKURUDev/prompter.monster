@@ -22,6 +22,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.29",
+    date: "2026-12-25",
+    title: "Tanıtım videosu paketi: senaryo, sahneler, Higgsfield / Kling / Veo / Runway promptları",
+    items: [
+      "Proje alanına 'Video' sekmesi: süre (15 / 30 / 60 sn), format (9:16 / 1:1 / 16:9), ton (enerjik / sakin / kurumsal), araç seçimi. src/lib/video-pack.ts projeden senaryo, sahne süreleri, seslendirme, ekran yazısı ve sahne başına dört araç için prompt üretir (AI yok, ağ yok); paket .md olarak iner, pratik ipuçlarıyla.",
+      "Fikir kutusuna 'Tanıtım videosu' sekmesi: gönderince Studio Proje alanı → Video'da açılır; proje tipi metinden seçilir.",
+      "Video burada üretilmez; kullanıcı promptu kendi aracına yapıştırır. Testler: tests/video-pack.test.ts.",
+    ],
+    public: {
+      tr: { title: "Tanıtım videosu paketi", items: ["Projen için senaryo, sahneler ve Higgsfield, Kling, Veo ve Runway'e yapıştırılacak promptlar: Proje alanı → Video ya da ana sayfadaki 'Tanıtım videosu' sekmesi."] },
+      en: { title: "Promo video pack", items: ["A script, scenes and prompts to paste into Higgsfield, Kling, Veo and Runway for your project: Project space → Video, or the 'Promo video' tab on the home page."] },
+    },
+  },
+  {
     version: "4.28",
     date: "2026-12-25",
     title: "Fikir kutusu: dosya ekle, GitHub'dan içe aktar, Plan modu, gelişmiş ayarlar, sesle yazma",

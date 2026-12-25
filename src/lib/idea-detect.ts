@@ -4,7 +4,7 @@
  * The idea text itself is never sent to the server; it travels in the Studio URL (?idea=) and stays in the browser.
  */
 
-export type IdeaKind = "web" | "mobile" | "agent" | "landing";
+export type IdeaKind = "web" | "mobile" | "agent" | "landing" | "video";
 
 /** Tab on the idea box → the project type used when the text doesn't name a better one. */
 export const KIND_TYPE: Record<IdeaKind, string> = {
@@ -12,6 +12,8 @@ export const KIND_TYPE: Record<IdeaKind, string> = {
   mobile: "mobile",
   agent: "ai-agents",
   landing: "landing",
+  // A promo video is for any product: the text picks the type, as on the web tab.
+  video: "saas-dash",
 };
 
 const RULES: [string, RegExp][] = [
@@ -46,7 +48,8 @@ function norm(s: string): string {
 }
 
 /** Project type for an idea; tabs other than "web" win when the text has no stronger hint. */
-export function detectType(idea: string, kind: IdeaKind = "web"): string {
+export function detectType(idea: string, kindIn: IdeaKind = "web"): string {
+  const kind: IdeaKind = kindIn === "video" ? "web" : kindIn;
   const text = norm(idea);
   for (const [type, re] of RULES) {
     if (!re.test(text)) continue;
@@ -67,3 +70,13 @@ export function nameFromIdea(idea: string): string {
 }
 
 export const IDEA_MAX = 600;
+
+/** For the promo video tab: the product part of "X için 30 saniyelik tanıtım" / "a promo for X". */
+export function productFromVideoIdea(idea: string): string {
+  const s = idea.trim();
+  const tr = s.match(/^(.{3,60}?)\s+için\b/i);
+  if (tr) return nameFromIdea(tr[1]);
+  const en = s.match(/\b(?:for|of)\s+(?:my\s+|our\s+)?(.{3,60}?)(?:[.,]|$)/i);
+  if (en) return nameFromIdea(en[1]);
+  return nameFromIdea(s);
+}

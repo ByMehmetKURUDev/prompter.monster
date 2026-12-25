@@ -19,6 +19,7 @@ test("the chosen tab wins over the text for build targets", () => {
   assert.equal(detectType("Müşteri sorularını yanıtlayan destek", "agent"), "ai-agents");
   assert.equal(detectType("Fatura hatırlatan ajan", "agent"), "ai-agents");
   assert.equal(detectType("Fatura hatırlatan bir sistem", "agent"), "invoice");
+  assert.equal(detectType("Kuaför randevu uygulamam için tanıtım videosu", "video"), "booking");
 });
 
 test("every detected type has a preset", () => {
@@ -46,4 +47,11 @@ test("parseGithubRepo accepts URLs and owner/repo", () => {
 test("TEXT_FILE allows text and code, not binaries", () => {
   assert.ok(TEXT_FILE.test("brief.md") && TEXT_FILE.test("data.csv") && TEXT_FILE.test("App.tsx"));
   assert.ok(!TEXT_FILE.test("logo.png") && !TEXT_FILE.test("deck.pdf"));
+});
+
+import { productFromVideoIdea } from "@/lib/idea-detect";
+
+test("productFromVideoIdea keeps the product, drops the campaign words", () => {
+  assert.equal(productFromVideoIdea("Kuaför randevu uygulamam için 30 saniyelik Instagram tanıtımı"), "Kuaför randevu uygulamam");
+  assert.equal(productFromVideoIdea("A 30-second promo for my salon booking app"), "Salon booking app");
 });

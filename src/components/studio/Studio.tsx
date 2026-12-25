@@ -17,7 +17,7 @@ import { projectTypeName, setPromptEngine, type PromptEngine } from "@/lib/promp
 import type { StudioText } from "@/lib/studio-i18n";
 import { track } from "@/lib/track";
 import { presetPatch, quickStartState, stackPatch } from "@/lib/type-presets";
-import { detectType, IDEA_MAX, nameFromIdea, type IdeaKind } from "@/lib/idea-detect";
+import { detectType, IDEA_MAX, nameFromIdea, productFromVideoIdea, type IdeaKind } from "@/lib/idea-detect";
 import { takeHandoff } from "@/lib/idea-handoff";
 import type { StudioState, TeamRules } from "@/lib/types";
 import { Footer } from "./Footer";
@@ -125,7 +125,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [aiConnectOpen, setAiConnectOpen] = useState(false);
   const [view, setView] = useState<"build" | "project">("build");
-  const [projectTab, setProjectTab] = useState<"overview" | "plan">("overview");
+  const [projectTab, setProjectTab] = useState<"overview" | "plan" | "video">("overview");
   /** Provider label of the user's own AI key (kept in this browser only), null when none is connected. */
   const [ownKey, setOwnKey] = useState<string | null>(null);
   useEffect(() => {
@@ -603,7 +603,7 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
     // ?idea=<text>&kind=web|mobile|agent|landing — from the home page idea box: pick the type, fill the idea, generate.
     const idea = (sp.get("idea") ?? "").trim().slice(0, IDEA_MAX);
     const kindParam = sp.get("kind");
-    const kind: IdeaKind = kindParam === "mobile" || kindParam === "agent" || kindParam === "landing" ? kindParam : "web";
+    const kind: IdeaKind = kindParam === "mobile" || kindParam === "agent" || kindParam === "landing" || kindParam === "video" ? kindParam : "web";
     const ideaPreset = idea.length >= 3 ? quickStartState(detectType(idea, kind), locale === "en" ? "EN" : "TR") : null;
     if (id) loadProject(id, Number.isFinite(v) && v > 0 ? v : null);
     else if (fork) forkShared(fork);
@@ -624,12 +624,15 @@ export function Studio({ dailyLimit, version }: { dailyLimit: number; version?: 
         ...(locale === "en" ? { lang: "EN" as const } : {}),
         ...(h?.lang ? { lang: h.lang } : {}),
         ...(h?.format ? { format: h.format } : {}),
-        name: h?.name || nameFromIdea(idea),
+        name: h?.name || (kind === "video" ? productFromVideoIdea(idea) : nameFromIdea(idea)),
         pitch: idea,
         ...(h?.extra ? { description: h.extra } : {}),
         step: 4,
       });
-      if (planMode) {
+      if (kind === "video") {
+        setProjectTab("video");
+        setView("project");
+      } else if (planMode) {
         setProjectTab("plan");
         setView("project");
       }

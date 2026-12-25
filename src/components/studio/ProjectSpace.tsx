@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Check, ClipboardCopy, Download, GitPullRequest, Layers, ListChecks, Receipt, Route, ShieldCheck, Sparkles, Wallet } from "lucide-react";
+import { Bot, Check, Clapperboard, ClipboardCopy, Download, GitPullRequest, Layers, ListChecks, Receipt, Route, ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { architectureMermaid, architectureOf } from "@/lib/architecture";
@@ -11,6 +11,7 @@ import { lineDiff } from "@/lib/line-diff";
 import { buildPlan, changePrompt, offerDraft, prTemplate, taskPrompt, verifyPrompt, TASK_STATUSES, type PlanTask, type TaskStatus } from "@/lib/project-plan";
 import { slugify } from "@/lib/prompt-shared";
 import type { StudioState } from "@/lib/types";
+import { videoPack, VIDEO_TOOLS, type VideoAspect, type VideoDuration, type VideoTone, type VideoTool } from "@/lib/video-pack";
 
 /**
  * Proje alanı (Faz C): Genel bakış → Plan → Ajan hattı, plus architecture, cost, versions, the Turkey pack,
@@ -18,13 +19,13 @@ import type { StudioState } from "@/lib/types";
  * only task statuses are stored (this browser, and the account when the project is saved).
  */
 
-type Tab = "overview" | "plan" | "pipeline" | "arch" | "cost" | "versions" | "turkey" | "offer";
+export type Tab = "overview" | "plan" | "pipeline" | "arch" | "cost" | "versions" | "turkey" | "offer" | "video";
 type StatusMap = Record<string, { status: TaskStatus; note?: string | null; by?: string; at?: string }>;
 type VersionRow = { id: string; version: number; format: string; lang: string; created_at: string };
 
 const COPY = {
   tr: {
-    tabs: { overview: "Genel bakış", plan: "Plan", pipeline: "Ajan hattı", arch: "Mimari", cost: "Maliyet", versions: "Sürümler", turkey: "Türkiye", offer: "Teklif" } as Record<Tab, string>,
+    tabs: { overview: "Genel bakış", plan: "Plan", pipeline: "Ajan hattı", arch: "Mimari", cost: "Maliyet", versions: "Sürümler", turkey: "Türkiye", offer: "Teklif", video: "Video" } as Record<Tab, string>,
     status: { todo: "Yapılacak", doing: "Sürüyor", done: "Bitti", blocked: "Engelli" } as Record<TaskStatus, string>,
     progress: "İlerleme",
     tasks: (d: number, n: number) => `${d}/${n} görev bitti`,
@@ -86,6 +87,19 @@ const COPY = {
     turkeyIntro: "Türkiye'de yayına çıkacak bir ürün için kontrol listesi. İşaretler bu tarayıcıda saklanır.",
     turkeyNote: "Bu liste hukuki danışmanlık değildir; yayından önce bir uzmana kontrol ettir.",
     offerIntro: "Ajans ya da serbest çalışan için: plandan müşteriye gidecek teklif taslağı.",
+    videoIntro: "Tanıtım videosu paketi: senaryo, sahneler ve her sahne için Higgsfield, Kling, Veo ve Runway'e yapıştırılacak promptlar. Video burada üretilmez; promptu kendi aracına yapıştırırsın.",
+    vDuration: "Süre",
+    vAspect: "Format",
+    vTone: "Ton",
+    vTool: "Araç",
+    vTones: { energetic: "Enerjik", calm: "Sakin", pro: "Kurumsal" } as Record<VideoTone, string>,
+    vAspects: { "9:16": "9:16 hikâye", "1:1": "1:1 kare", "16:9": "16:9 yatay" } as Record<VideoAspect, string>,
+    vScript: "Senaryo",
+    vScene: "Sahne",
+    vVoice: "Seslendirme",
+    vOnScreen: "Ekranda",
+    vDownload: "Paketi indir (.md)",
+    vSec: "sn",
     client: "Müşteri",
     dayRate: "Günlük ücret",
     currency: "Para birimi",
@@ -98,7 +112,7 @@ const COPY = {
     changePlaceholder: "ör. Abonelik planlarına yıllık ödeme seçeneği ekle",
   },
   en: {
-    tabs: { overview: "Overview", plan: "Plan", pipeline: "Agent pipeline", arch: "Architecture", cost: "Cost", versions: "Versions", turkey: "Turkey", offer: "Proposal" } as Record<Tab, string>,
+    tabs: { overview: "Overview", plan: "Plan", pipeline: "Agent pipeline", arch: "Architecture", cost: "Cost", versions: "Versions", turkey: "Turkey", offer: "Proposal", video: "Video" } as Record<Tab, string>,
     status: { todo: "To do", doing: "Doing", done: "Done", blocked: "Blocked" } as Record<TaskStatus, string>,
     progress: "Progress",
     tasks: (d: number, n: number) => `${d}/${n} tasks done`,
@@ -160,6 +174,19 @@ const COPY = {
     turkeyIntro: "A checklist for a product launching in Turkey. Ticks are kept in this browser.",
     turkeyNote: "This list is not legal advice; have an expert review it before launch.",
     offerIntro: "For agencies and freelancers: a proposal draft for the client, from the plan.",
+    videoIntro: "Promo video pack: script, scenes and, for each scene, a prompt to paste into Higgsfield, Kling, Veo or Runway. Nothing is generated here; you paste the prompt into your own tool.",
+    vDuration: "Length",
+    vAspect: "Format",
+    vTone: "Tone",
+    vTool: "Tool",
+    vTones: { energetic: "Energetic", calm: "Calm", pro: "Professional" } as Record<VideoTone, string>,
+    vAspects: { "9:16": "9:16 story", "1:1": "1:1 square", "16:9": "16:9 wide" } as Record<VideoAspect, string>,
+    vScript: "Script",
+    vScene: "Scene",
+    vVoice: "Voice-over",
+    vOnScreen: "On screen",
+    vDownload: "Download pack (.md)",
+    vSec: "s",
     client: "Client",
     dayRate: "Day rate",
     currency: "Currency",
@@ -309,6 +336,7 @@ export default function ProjectSpace({ s, locale, projectId, signedIn, versions,
     { id: "versions", icon: GitPullRequest },
     { id: "turkey", icon: ShieldCheck },
     { id: "offer", icon: Receipt },
+    { id: "video", icon: Clapperboard },
   ];
 
   return (
@@ -566,6 +594,7 @@ export default function ProjectSpace({ s, locale, projectId, signedIn, versions,
       {tab === "versions" && <Versions projectId={projectId} versions={versions} c={c} locale={locale} />}
       {tab === "turkey" && <Turkey s={s} c={c} locale={locale} storeKey={`pm.tr.${projectId ?? "draft"}`} />}
       {tab === "offer" && <Offer s={s} plan={plan} c={c} locale={locale} fileBase={fileBase} />}
+      {tab === "video" && <VideoPackView s={s} c={c} fileBase={fileBase} />}
     </div>
   );
 }
@@ -813,6 +842,88 @@ function Offer({ s, plan, c, locale, fileBase }: { s: StudioState; plan: ReturnT
       <Block title={c.tabs.offer} text={text} c={c} />
       <button type="button" onClick={() => downloadText(`${fileBase}-teklif.md`, text, "text/markdown;charset=utf-8")} className="h-9 px-3 rounded-lg bg-ink-800 border border-ink-600 text-[12px] font-semibold flex items-center gap-1.5">
         <Download className="w-3.5 h-3.5" aria-hidden /> {c.download}
+      </button>
+    </div>
+  );
+}
+
+function VideoPackView({ s, c, fileBase }: { s: StudioState; c: (typeof COPY)["tr"]; fileBase: string }) {
+  const [duration, setDuration] = useState<VideoDuration>(30);
+  const [aspect, setAspect] = useState<VideoAspect>("9:16");
+  const [tone, setTone] = useState<VideoTone>("energetic");
+  const [tool, setTool] = useState<VideoTool>("higgsfield");
+  const pack = useMemo(() => videoPack(s, { duration, aspect, tone }), [s, duration, aspect, tone]);
+  const pill = (on: boolean) => `h-8 px-3 rounded-lg text-[12px] font-semibold border ${on ? "bg-white text-black border-white" : "bg-ink-900 border-ink-600 text-zinc-300 hover:text-white"}`;
+  const row = (label: string, children: React.ReactNode) => (
+    <div className="flex flex-wrap items-center gap-2">
+      <span className="w-16 text-[11px] uppercase tracking-wider text-zinc-500">{label}</span>
+      {children}
+    </div>
+  );
+  return (
+    <div className="space-y-4" data-pm="video-pack">
+      <p className="text-[13px] text-zinc-400">{c.videoIntro}</p>
+      <div className="rounded-2xl bg-ink-900 border border-ink-600 p-4 space-y-2.5">
+        {row(
+          c.vDuration,
+          ([15, 30, 60] as const).map((d) => (
+            <button key={d} type="button" className={pill(duration === d)} onClick={() => setDuration(d)}>
+              {d} {c.vSec}
+            </button>
+          )),
+        )}
+        {row(
+          c.vAspect,
+          (["9:16", "1:1", "16:9"] as const).map((a) => (
+            <button key={a} type="button" className={pill(aspect === a)} onClick={() => setAspect(a)}>
+              {c.vAspects[a]}
+            </button>
+          )),
+        )}
+        {row(
+          c.vTone,
+          (["energetic", "calm", "pro"] as const).map((x) => (
+            <button key={x} type="button" className={pill(tone === x)} onClick={() => setTone(x)}>
+              {c.vTones[x]}
+            </button>
+          )),
+        )}
+        {row(
+          c.vTool,
+          VIDEO_TOOLS.map((x) => (
+            <button key={x.id} type="button" className={pill(tool === x.id)} onClick={() => setTool(x.id)}>
+              {x.name}
+            </button>
+          )),
+        )}
+      </div>
+      <Block title={c.vScript} text={pack.script} c={c} />
+      <div className="space-y-3">
+        {pack.scenes.map((sc) => (
+          <div key={sc.n} className="rounded-2xl bg-ink-900 border border-ink-600 p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[13px] font-bold">
+                {c.vScene} {sc.n} · {sc.beat}
+              </span>
+              <span className="text-[11px] text-zinc-500 tabular-nums">
+                {sc.seconds} {c.vSec}
+              </span>
+            </div>
+            <div className="text-[12px] text-zinc-400">
+              <span className="text-zinc-500">{c.vVoice}:</span> {sc.voice}
+              <br />
+              <span className="text-zinc-500">{c.vOnScreen}:</span> {sc.onScreen}
+            </div>
+            <Block title={VIDEO_TOOLS.find((x) => x.id === tool)?.name ?? tool} text={sc.prompts[tool]} c={c} />
+          </div>
+        ))}
+      </div>
+      <button
+        type="button"
+        onClick={() => downloadText(`${fileBase}-video-${duration}s.md`, pack.markdown)}
+        className="h-10 px-4 rounded-xl bg-white text-black text-[13px] font-bold inline-flex items-center gap-2"
+      >
+        <Download className="w-4 h-4" aria-hidden /> {c.vDownload}
       </button>
     </div>
   );
