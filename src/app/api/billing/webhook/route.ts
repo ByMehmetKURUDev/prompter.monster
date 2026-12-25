@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isProStatus, verifySignature } from "@/lib/billing/lemonsqueezy";
+import { isProStatus, tierOfVariant, verifySignature } from "@/lib/billing/lemonsqueezy";
 import { adminConfigured, createAdminClient } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
@@ -14,6 +14,7 @@ interface LsEvent {
       customer_id?: number;
       variant_id?: number;
       variant_name?: string;
+      product_name?: string;
       user_email?: string;
       renews_at?: string | null;
       ends_at?: string | null;
@@ -77,21 +78,22 @@ export async function POST(req: Request) {
 
   const status = a.status ?? "unknown";
   const plan = /y[ıi]ll[ıi]k|year/i.test(a.variant_name ?? "") ? "yearly" : "monthly";
+  const tier = tierOfVariant(a.variant_id, [a.product_name, a.variant_name]);
 
-  const { error: subErr } = await admin.from("subscriptions").upsert(
-    {
-      owner_id: ownerId,
-      provider: "lemonsqueezy",
-      provider_ref: event.data.id,
-      status,
-      plan,
-      customer_ref: a.customer_id ? String(a.customer_id) : null,
-      current_period_end: a.renews_at ?? a.ends_at ?? null,
-      portal_url: a.urls?.customer_portal ?? null,
-      raw: event as unknown as Record<string, unknown>,
-    },
-    { onConflict: "provider,provider_ref" },
-  );
+  const row = {
+    owner_id: ownerId,
+    provider: "lemonsqueezy",
+    provider_ref: event.data.id,
+    status,
+    plan,
+    customer_ref: a.customer_id ? String(a.customer_id) : null,
+    current_period_end: a.renews_at ?? a.ends_at ?? null,
+    portal_url: a.urls?.customer_portal ?? null,
+    raw: event as unknown as Record<string, unknown>,
+  };
+  let { error: subErr } = await admin.from("subscriptions").upsert({ ...row, tier }, { onConflict: "provider,provider_ref" });
+  // Before migration 0028 the tier column doesn't exist (42703): store the row without it rather than lose the event.
+  if (subErr && subErr.code === "42703") ({ error: subErr } = await admin.from("subscriptions").upsert(row, { onConflict: "provider,provider_ref" }));
   if (subErr) {
     console.error("subscriptions upsert", subErr);
     return NextResponse.json({ error: subErr.message }, { status: 500 });
@@ -106,5 +108,10 @@ export async function POST(req: Request) {
   const { error: profErr } = await admin.from("profiles").update({ plan: pro ? "pro" : "free" }).eq("id", ownerId);
   if (profErr) return NextResponse.json({ error: profErr.message }, { status: 500 });
 
-  return NextResponse.json({ ok: true, event: name, plan: pro ? "pro" : "free" });
+  // Max: activate (or, when it ends, deactivate) the owner's 3-seat team. A failure here must not make LS retry the
+  // whole event: the subscription and plan are already stored, and the next event re-syncs.
+  const { data: team, error: teamErr } = await admin.rpc("sync_max_team", { p_owner: ownerId });
+  if (teamErr) console.error("sync_max_team", teamErr.message);
+
+  return NextResponse.json({ ok: true, event: name, plan: pro ? "pro" : "free", tier, team: teamErr ? null : team });
 }

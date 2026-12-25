@@ -968,7 +968,8 @@ const SOCIAL_COPY = {
     result: (s: number, d: number, k: number, f: number) => `${s} gönderi eklendi${d ? `, ${d} zaten vardı` : ""}${k ? `, ${k} gönderi seçili hesabı olmayan kanal için atlandı` : ""}${f ? `, ${f} hata` : ""}.`,
     keyError: "Anahtar geçersiz ya da gerekli izin yok (accounts:read, posts:write).",
     netError: "Mentalist'e ulaşılamadı. Adresi kontrol et.",
-    mediaNote: "Instagram ve TikTok görsel ya da video ister; bu gönderileri Mentalist'te görseli ekleyerek tamamla.",
+    mediaNote: "Instagram ve TikTok gönderisi görselsiz kabul edilmez: herkese açık bir görsel adresi gir (tüm gönderilere eklenir) ya da bu gönderileri Mentalist'te görsel ekleyerek tamamla. TikTok video isteyebilir.",
+    mediaUrl: "Görsel adresi (https, isteğe bağlı)",
     webhookTitle: "Webhook (her araç)",
     webhookDesc: "Zapier, Make, n8n, Pipedream ya da kendi sunucun: webhook adresini yapıştır, paketin tamamı JSON olarak gider. Buffer, Hootsuite, Later gibi araçlara buradan ya da CSV ile bağlanabilirsin.",
     webhookPh: "https://hooks.zapier.com/…",
@@ -1009,7 +1010,8 @@ const SOCIAL_COPY = {
     result: (s: number, d: number, k: number, f: number) => `${s} posts added${d ? `, ${d} already existed` : ""}${k ? `, ${k} skipped (no account chosen for that channel)` : ""}${f ? `, ${f} failed` : ""}.`,
     keyError: "The key is invalid or lacks a permission (accounts:read, posts:write).",
     netError: "Couldn't reach Mentalist. Check the address.",
-    mediaNote: "Instagram and TikTok need an image or video; finish those posts in Mentalist by adding one.",
+    mediaNote: "Instagram and TikTok posts are refused without media: enter a public image address (added to every post) or finish those posts in Mentalist by adding one. TikTok may need a video.",
+    mediaUrl: "Image address (https, optional)",
     webhookTitle: "Webhook (any tool)",
     webhookDesc: "Zapier, Make, n8n, Pipedream or your own server: paste the webhook address and the whole pack goes as JSON. You can reach tools like Buffer, Hootsuite or Later this way or with the CSV.",
     webhookPh: "https://hooks.zapier.com/…",
@@ -1040,6 +1042,7 @@ function SocialPackView({ s, c, locale, fileBase }: { s: StudioState; c: (typeof
   const [accounts, setAccounts] = useState<MentalistAccount[] | null>(null);
   const [chosen, setChosen] = useState<number[]>([]);
   const [mode, setMode] = useState<"draft" | "scheduled">("draft");
+  const [mediaUrl, setMediaUrl] = useState("");
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   // Webhook
@@ -1080,7 +1083,7 @@ function SocialPackView({ s, c, locale, fileBase }: { s: StudioState; c: (typeof
     setBusy(true);
     setMsg(null);
     try {
-      const r = await sendToMentalist(base, mKey.trim(), pack.posts, by, { mode, ref: `${fileBase}-${pack.posts[0]?.date ?? start}` });
+      const r = await sendToMentalist(base, mKey.trim(), pack.posts, by, { mode, ref: `${fileBase}-${pack.posts[0]?.date ?? start}`, mediaUrl: /^https:\/\/\S+$/.test(mediaUrl.trim()) ? mediaUrl.trim() : undefined });
       const first = r.failed[0]?.message;
       setMsg({ ok: !r.failed.length, text: t.result(r.sent, r.duplicates, r.skipped, r.failed.length) + (first ? ` (${first})` : "") });
     } catch {
@@ -1224,6 +1227,10 @@ function SocialPackView({ s, c, locale, fileBase }: { s: StudioState; c: (typeof
                 <button type="button" className={pill(mode === "scheduled")} onClick={() => setMode("scheduled")}>{t.modeScheduled}</button>
               </div>
               {(platforms.includes("instagram") || platforms.includes("tiktok")) && <p className="text-[11px] text-zinc-500">{t.mediaNote}</p>}
+              <label className="block text-[11px] text-zinc-500 space-y-1 max-w-md">
+                <span>{t.mediaUrl}</span>
+                <input value={mediaUrl} onChange={(e) => setMediaUrl(e.target.value)} placeholder="https://…/gorsel.jpg" className={input} />
+              </label>
               <button type="button" disabled={busy || !chosen.length} onClick={() => void send()} className="h-10 px-4 rounded-xl bg-lime-400 text-black text-[13px] font-bold disabled:opacity-40">
                 {busy ? t.sending : t.send}
               </button>

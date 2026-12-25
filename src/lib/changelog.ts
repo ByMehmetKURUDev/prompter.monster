@@ -22,6 +22,20 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.32",
+    date: "2026-12-26",
+    title: "Monster Max satışa hazır (kapalı), sosyal pakete Facebook ve görsel adresi",
+    items: [
+      "Max ödeme altyapısı: subscriptions.tier ('pro' | 'max'), checkout'ta tier, Max varyantı LEMONSQUEEZY_VARIANT_MAX_MONTHLY / _YEARLY ya da mağazada adında 'Max' geçen ürün (fiyat tabanı: Pro fiyatıyla Max satılmaz). Webhook canlı Max aboneliğinde sahibin takımını 3 koltukla aktifleştirir, bitince yalnız ödemenin açtığı takımı 'pending'e alır; admin'in açtığı takıma dokunmaz (0028_max_tier.sql, sync_max_team, teams_sync_max tetikleyicisi). Migration öncesi webhook tier'sız kaydeder, olay kaybolmaz.",
+      "Fiyat sayfası: satış açıkken Max kartında aylık / yıllık Max ödeme düğmeleri (MaxCta); kapalıyken eskisi gibi haber al bağlantısı. Pro abonesi Max'a müşteri portalından geçer (ikinci abonelik açılmaz).",
+      "Sosyal paket: Facebook kanalı (uzun biçim) ve Mentalist'e gönderirken görsel adresi (Instagram / TikTok görselsiz gönderiyi reddeder; gerçek Mentalist hesabında doğrulandı). Testler: tests/billing-tier.test.ts.",
+    ],
+    public: {
+      tr: { title: "Facebook ve görsel desteği", items: ["Sosyal medya paketine Facebook eklendi; Mentalist'e gönderirken gönderilere görsel ekleyebilirsin."] },
+      en: { title: "Facebook and image support", items: ["The social media pack now includes Facebook, and you can attach an image when sending to Mentalist."] },
+    },
+  },
+  {
     version: "4.31",
     date: "2026-12-26",
     title: "Planı kendi proje aracına aktar: CSV, kontrol listesi, JSON, webhook",

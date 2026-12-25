@@ -5,7 +5,7 @@
  */
 import type { StudioState } from "./types";
 
-export type SocialPlatform = "x" | "linkedin" | "instagram" | "tiktok";
+export type SocialPlatform = "x" | "linkedin" | "facebook" | "instagram" | "tiktok";
 export const SOCIAL_PLATFORMS: {
   id: SocialPlatform;
   name: string;
@@ -15,6 +15,7 @@ export const SOCIAL_PLATFORMS: {
   { id: "linkedin", name: "LinkedIn", limit: 3000 },
   { id: "instagram", name: "Instagram", limit: 2200 },
   { id: "tiktok", name: "TikTok", limit: 2200 },
+  { id: "facebook", name: "Facebook", limit: 63206 },
 ];
 
 export type Angle =
@@ -67,6 +68,7 @@ const TIME: Record<SocialPlatform, string> = {
   linkedin: "08:30",
   instagram: "19:00",
   tiktok: "20:00",
+  facebook: "13:00",
 };
 
 /** Day offsets for one week of the calendar; each entry is the angle for that day. */
@@ -359,7 +361,8 @@ function shape(
     if (t.length > 280) t = [c.hook, link].filter(Boolean).join("\n\n");
     return clip(t, 280);
   }
-  if (p === "linkedin") {
+  // Facebook takes the same long-form shape as LinkedIn.
+  if (p === "linkedin" || p === "facebook") {
     return [
       c.hook,
       "",

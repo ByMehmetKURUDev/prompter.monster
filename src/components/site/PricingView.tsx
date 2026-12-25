@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import Link from "next/link";
 import { BadgePercent, Check, Minus, Users } from "lucide-react";
+import { MaxCta } from "@/components/billing/MaxCta";
 import { ProCta } from "@/components/billing/ProCta";
 import { aiAvailable } from "@/lib/ai-status";
 import { ATTR_CODE_COOKIE, sanitizeCode } from "@/lib/attribution";
@@ -288,7 +289,7 @@ export async function PricingView({ locale }: { locale: Locale }) {
           <div className="rounded-2xl bg-ink-800 border border-violet/40 p-6 flex flex-col" data-pm="max-card">
             <div className="flex items-center justify-between">
               <div className="text-[12px] font-bold tracking-widest text-violet-400">MONSTER MAX</div>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-400 text-black font-bold">{c.proSoonBadge}</span>
+              <span className="text-[10px] px-2 py-0.5 rounded-full bg-violet-400 text-black font-bold">{buyOpen ? c.proBadge : c.proSoonBadge}</span>
             </div>
             <div className="mt-3 text-4xl font-black">
               $59<span className="text-[13px] font-medium text-zinc-500">{c.perMonth}</span>
@@ -303,13 +304,20 @@ export async function PricingView({ locale }: { locale: Locale }) {
               ))}
             </ul>
             <div className="mt-8">
-              <a
-                href={`mailto:${contact}?subject=${encodeURIComponent("Monster Max")}`}
-                className="h-11 w-full rounded-xl bg-ink-950 border border-violet/50 text-[13px] font-semibold flex items-center justify-center"
-              >
-                {c.maxCta}
-              </a>
-              <p className="mt-3 text-center text-[11px] text-zinc-500 leading-relaxed">{c.maxNote}</p>
+              <MaxCta
+                next={lhref("/pricing", locale)}
+                fallback={
+                  <>
+                    <a
+                      href={`mailto:${contact}?subject=${encodeURIComponent("Monster Max")}`}
+                      className="h-11 w-full rounded-xl bg-ink-950 border border-violet/50 text-[13px] font-semibold flex items-center justify-center"
+                    >
+                      {c.maxCta}
+                    </a>
+                    <p className="mt-3 text-center text-[11px] text-zinc-500 leading-relaxed">{c.maxNote}</p>
+                  </>
+                }
+              />
             </div>
           </div>
         </div>

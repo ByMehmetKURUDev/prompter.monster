@@ -27,6 +27,7 @@ export interface MentalistAccount {
 export function platformOf(providerKey: string): SocialPlatform | null {
   const k = providerKey.toLowerCase();
   if (k.includes("linkedin")) return "linkedin";
+  if (k.includes("facebook")) return "facebook";
   if (k.includes("instagram")) return "instagram";
   if (k.includes("tiktok")) return "tiktok";
   if (
@@ -104,7 +105,7 @@ export async function sendToMentalist(
   key: string,
   posts: SocialPost[],
   accountsByPlatform: Partial<Record<SocialPlatform, number[]>>,
-  opts: { mode: "draft" | "scheduled"; ref: string },
+  opts: { mode: "draft" | "scheduled"; ref: string; mediaUrl?: string },
 ): Promise<SendResult> {
   const out: SendResult = { sent: 0, duplicates: 0, skipped: 0, failed: [] };
   for (const p of posts) {
@@ -123,6 +124,8 @@ export async function sendToMentalist(
           ...(opts.mode === "scheduled"
             ? { schedule_at: `${p.date}T${p.time}:00${TZ_OFFSET}`, timezone: TZ }
             : {}),
+          // Mentalist downloads a public https image and attaches it; Instagram (and TikTok) refuse posts without media.
+          ...(opts.mediaUrl ? { media_urls: [opts.mediaUrl] } : {}),
           notes: p.media,
           source: "prompter.monster",
           external_reference: `pm:${opts.ref}:${p.id}`,

@@ -10,14 +10,14 @@ const base = {
   pitch: "Kuaförler için online randevu ve kapora",
 };
 
-test("one week = 7 days × 4 platforms, two weeks adds 4 more days", () => {
+test("one week = 7 days × 5 platforms, two weeks adds 4 more days", () => {
   assert.equal(
     socialPack(base, { weeks: 1, start: "2026-12-28" }).posts.length,
-    28,
+    35,
   );
   assert.equal(
     socialPack(base, { weeks: 2, start: "2026-12-28" }).posts.length,
-    44,
+    55,
   );
 });
 
@@ -73,6 +73,8 @@ test("Mentalist helpers", () => {
   assert.equal(platformOf("twitter"), "x");
   assert.equal(platformOf("linkedin_page"), "linkedin");
   assert.equal(platformOf("youtube"), null);
+  assert.equal(platformOf("facebook"), "facebook");
+  assert.equal(platformOf("x"), "x");
   assert.equal(normalizeBase("mentalist.llc/"), "https://mentalist.llc");
   assert.equal(normalizeBase("http://mentalist.llc"), null);
 });
