@@ -1,6 +1,6 @@
 "use client";
 
-import { Bot, Check, Clapperboard, ClipboardCopy, Download, GitPullRequest, Layers, ListChecks, Receipt, Route, ShieldCheck, Sparkles, Wallet } from "lucide-react";
+import { Bot, Check, Clapperboard, Megaphone, ClipboardCopy, Download, GitPullRequest, Layers, ListChecks, Receipt, Route, ShieldCheck, Sparkles, Wallet } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { architectureMermaid, architectureOf } from "@/lib/architecture";
@@ -11,6 +11,8 @@ import { lineDiff } from "@/lib/line-diff";
 import { buildPlan, changePrompt, offerDraft, prTemplate, taskPrompt, verifyPrompt, TASK_STATUSES, type PlanTask, type TaskStatus } from "@/lib/project-plan";
 import { slugify } from "@/lib/prompt-shared";
 import type { StudioState } from "@/lib/types";
+import { socialPack, SOCIAL_PLATFORMS, todayIn, type SocialPlatform } from "@/lib/social-pack";
+import { MENTALIST_DEFAULT_URL, mentalistAccounts, normalizeBase, platformOf, sendToMentalist, sendToWebhook, type MentalistAccount } from "@/lib/social-send";
 import { videoPack, VIDEO_TOOLS, type VideoAspect, type VideoDuration, type VideoTone, type VideoTool } from "@/lib/video-pack";
 
 /**
@@ -19,13 +21,13 @@ import { videoPack, VIDEO_TOOLS, type VideoAspect, type VideoDuration, type Vide
  * only task statuses are stored (this browser, and the account when the project is saved).
  */
 
-export type Tab = "overview" | "plan" | "pipeline" | "arch" | "cost" | "versions" | "turkey" | "offer" | "video";
+export type Tab = "overview" | "plan" | "pipeline" | "arch" | "cost" | "versions" | "turkey" | "offer" | "video" | "social";
 type StatusMap = Record<string, { status: TaskStatus; note?: string | null; by?: string; at?: string }>;
 type VersionRow = { id: string; version: number; format: string; lang: string; created_at: string };
 
 const COPY = {
   tr: {
-    tabs: { overview: "Genel bakış", plan: "Plan", pipeline: "Ajan hattı", arch: "Mimari", cost: "Maliyet", versions: "Sürümler", turkey: "Türkiye", offer: "Teklif", video: "Video" } as Record<Tab, string>,
+    tabs: { overview: "Genel bakış", plan: "Plan", pipeline: "Ajan hattı", arch: "Mimari", cost: "Maliyet", versions: "Sürümler", turkey: "Türkiye", offer: "Teklif", video: "Video", social: "Sosyal" } as Record<Tab, string>,
     status: { todo: "Yapılacak", doing: "Sürüyor", done: "Bitti", blocked: "Engelli" } as Record<TaskStatus, string>,
     progress: "İlerleme",
     tasks: (d: number, n: number) => `${d}/${n} görev bitti`,
@@ -112,7 +114,7 @@ const COPY = {
     changePlaceholder: "ör. Abonelik planlarına yıllık ödeme seçeneği ekle",
   },
   en: {
-    tabs: { overview: "Overview", plan: "Plan", pipeline: "Agent pipeline", arch: "Architecture", cost: "Cost", versions: "Versions", turkey: "Turkey", offer: "Proposal", video: "Video" } as Record<Tab, string>,
+    tabs: { overview: "Overview", plan: "Plan", pipeline: "Agent pipeline", arch: "Architecture", cost: "Cost", versions: "Versions", turkey: "Turkey", offer: "Proposal", video: "Video", social: "Social" } as Record<Tab, string>,
     status: { todo: "To do", doing: "Doing", done: "Done", blocked: "Blocked" } as Record<TaskStatus, string>,
     progress: "Progress",
     tasks: (d: number, n: number) => `${d}/${n} tasks done`,
@@ -337,6 +339,7 @@ export default function ProjectSpace({ s, locale, projectId, signedIn, versions,
     { id: "turkey", icon: ShieldCheck },
     { id: "offer", icon: Receipt },
     { id: "video", icon: Clapperboard },
+    { id: "social", icon: Megaphone },
   ];
 
   return (
@@ -595,6 +598,7 @@ export default function ProjectSpace({ s, locale, projectId, signedIn, versions,
       {tab === "turkey" && <Turkey s={s} c={c} locale={locale} storeKey={`pm.tr.${projectId ?? "draft"}`} />}
       {tab === "offer" && <Offer s={s} plan={plan} c={c} locale={locale} fileBase={fileBase} />}
       {tab === "video" && <VideoPackView s={s} c={c} fileBase={fileBase} />}
+      {tab === "social" && <SocialPackView s={s} c={c} locale={locale} fileBase={fileBase} />}
     </div>
   );
 }
@@ -925,6 +929,318 @@ function VideoPackView({ s, c, fileBase }: { s: StudioState; c: (typeof COPY)["t
       >
         <Download className="w-4 h-4" aria-hidden /> {c.vDownload}
       </button>
+    </div>
+  );
+}
+
+const SOCIAL_COPY = {
+  tr: {
+    intro: "Lansman için hazır gönderiler: X, LinkedIn, Instagram ve TikTok, gün gün takvimle. Metni kopyala, dosya olarak indir ya da kendi aracına gönder. Saatler öneridir.",
+    weeks: "Süre",
+    week1: "1 hafta",
+    week2: "2 hafta",
+    start: "Başlangıç",
+    platforms: "Kanallar",
+    link: "Bağlantı",
+    linkPh: "https://… (isteğe bağlı, gönderilere eklenir)",
+    media: "Görsel",
+    files: "Dosya olarak indir",
+    sendTitle: "Kendi aracına gönder",
+    sendNote: "Gönderim doğrudan senin tarayıcından yapılır; anahtarın ve gönderilerin bizim sunucumuza gelmez, saklanmaz.",
+    ours: "Bizim aracımız",
+    mentalistDesc: "Sosyal medya planlama ve otomasyon aracımız. Gönderiler taslak olarak düşer; sen onaylamadan hiçbir şey yayınlanmaz.",
+    mentalistKeyHelp: "Mentalist'te Otomasyon bölümünden bir API anahtarı oluştur; izinler: accounts:read ve posts:write.",
+    noAccount: "Mentalist hesabın yok mu?",
+    openMentalist: "Mentalist'i aç",
+    address: "Adres",
+    apiKey: "API anahtarı",
+    loadAccounts: "Hesapları getir",
+    loading: "Yükleniyor…",
+    noAccounts: "Bu anahtarla yayın yapılabilecek bağlı hesap bulunamadı. Mentalist'te önce kanallarını bağla.",
+    otherPlatform: "Bu pakette olmayan kanal",
+    mode: "Gönderim",
+    modeDraft: "Taslak (önerilen)",
+    modeScheduled: "Takvimdeki tarihlere planla",
+    send: "Mentalist'e gönder",
+    sending: "Gönderiliyor…",
+    result: (s: number, d: number, k: number, f: number) => `${s} gönderi eklendi${d ? `, ${d} zaten vardı` : ""}${k ? `, ${k} gönderi seçili hesabı olmayan kanal için atlandı` : ""}${f ? `, ${f} hata` : ""}.`,
+    keyError: "Anahtar geçersiz ya da gerekli izin yok (accounts:read, posts:write).",
+    netError: "Mentalist'e ulaşılamadı. Adresi kontrol et.",
+    mediaNote: "Instagram ve TikTok görsel ya da video ister; bu gönderileri Mentalist'te görseli ekleyerek tamamla.",
+    webhookTitle: "Webhook (her araç)",
+    webhookDesc: "Zapier, Make, n8n, Pipedream ya da kendi sunucun: webhook adresini yapıştır, paketin tamamı JSON olarak gider. Buffer, Hootsuite, Later gibi araçlara buradan ya da CSV ile bağlanabilirsin.",
+    webhookPh: "https://hooks.zapier.com/…",
+    webhookSend: "Webhook'a gönder",
+    webhookDone: "İstek gönderildi. Aracının geçmişinden geldiğini kontrol et.",
+    webhookError: "Gönderilemedi. Adres https ile başlamalı.",
+    soon: "Yakında: StartHub ve diğer araçlara doğrudan bağlantı.",
+  },
+  en: {
+    intro: "Ready-to-post launch copy for X, LinkedIn, Instagram and TikTok, day by day. Copy it, download it as a file or send it to your own tool. Times are suggestions.",
+    weeks: "Length",
+    week1: "1 week",
+    week2: "2 weeks",
+    start: "Start",
+    platforms: "Channels",
+    link: "Link",
+    linkPh: "https://… (optional, added to the posts)",
+    media: "Media",
+    files: "Download as a file",
+    sendTitle: "Send to your own tool",
+    sendNote: "Sending happens straight from your browser; your key and posts never reach our server and are not stored.",
+    ours: "Our own tool",
+    mentalistDesc: "Our social media scheduling and automation tool. Posts arrive as drafts; nothing is published until you approve it.",
+    mentalistKeyHelp: "Create an API key in Mentalist's Automation section with the accounts:read and posts:write permissions.",
+    noAccount: "No Mentalist account?",
+    openMentalist: "Open Mentalist",
+    address: "Address",
+    apiKey: "API key",
+    loadAccounts: "Load accounts",
+    loading: "Loading…",
+    noAccounts: "No connected accounts that can publish were found for this key. Connect your channels in Mentalist first.",
+    otherPlatform: "Channel not in this pack",
+    mode: "Mode",
+    modeDraft: "Drafts (recommended)",
+    modeScheduled: "Schedule at the calendar dates",
+    send: "Send to Mentalist",
+    sending: "Sending…",
+    result: (s: number, d: number, k: number, f: number) => `${s} posts added${d ? `, ${d} already existed` : ""}${k ? `, ${k} skipped (no account chosen for that channel)` : ""}${f ? `, ${f} failed` : ""}.`,
+    keyError: "The key is invalid or lacks a permission (accounts:read, posts:write).",
+    netError: "Couldn't reach Mentalist. Check the address.",
+    mediaNote: "Instagram and TikTok need an image or video; finish those posts in Mentalist by adding one.",
+    webhookTitle: "Webhook (any tool)",
+    webhookDesc: "Zapier, Make, n8n, Pipedream or your own server: paste the webhook address and the whole pack goes as JSON. You can reach tools like Buffer, Hootsuite or Later this way or with the CSV.",
+    webhookPh: "https://hooks.zapier.com/…",
+    webhookSend: "Send to webhook",
+    webhookDone: "Request sent. Check your tool's history to confirm it arrived.",
+    webhookError: "Couldn't send. The address must start with https.",
+    soon: "Coming soon: direct connections to StartHub and other tools.",
+  },
+};
+
+function SocialPackView({ s, c, locale, fileBase }: { s: StudioState; c: (typeof COPY)["tr"]; locale: "tr" | "en"; fileBase: string }) {
+  const t = SOCIAL_COPY[locale];
+  const tomorrow = useMemo(() => {
+    const d = todayIn("Europe/Istanbul");
+    const [y, m, dd] = d.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1, dd + 1)).toISOString().slice(0, 10);
+  }, []);
+  const [weeks, setWeeks] = useState<1 | 2>(2);
+  const [start, setStart] = useState(tomorrow);
+  const [platforms, setPlatforms] = useState<SocialPlatform[]>(SOCIAL_PLATFORMS.map((p) => p.id));
+  const [link, setLink] = useState("");
+  const pack = useMemo(() => socialPack(s, { weeks, start: /^\d{4}-\d{2}-\d{2}$/.test(start) ? start : tomorrow, platforms, link }), [s, weeks, start, platforms, link, tomorrow]);
+  const days = useMemo(() => [...new Set(pack.posts.map((p) => p.day))], [pack]);
+
+  // Mentalist
+  const [mBase, setMBase] = useState(MENTALIST_DEFAULT_URL);
+  const [mKey, setMKey] = useState("");
+  const [accounts, setAccounts] = useState<MentalistAccount[] | null>(null);
+  const [chosen, setChosen] = useState<number[]>([]);
+  const [mode, setMode] = useState<"draft" | "scheduled">("draft");
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  // Webhook
+  const [hook, setHook] = useState("");
+  const [hookMsg, setHookMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  const pill = (on: boolean) => `h-8 px-3 rounded-lg text-[12px] font-semibold border ${on ? "bg-white text-black border-white" : "bg-ink-900 border-ink-600 text-zinc-300 hover:text-white"}`;
+  const input = "h-9 w-full rounded-lg bg-ink-950 border border-ink-600 px-3 text-[13px] text-white placeholder:text-zinc-600 focus:outline-none focus:border-zinc-400";
+  const pname = (p: SocialPlatform) => SOCIAL_PLATFORMS.find((x) => x.id === p)?.name ?? p;
+
+  const loadAccounts = async () => {
+    const base = normalizeBase(mBase);
+    if (!base || !mKey.trim()) return;
+    setBusy(true);
+    setMsg(null);
+    try {
+      const list = await mentalistAccounts(base, mKey.trim());
+      setAccounts(list);
+      setChosen(list.filter((a) => platformOf(a.provider_key) && platforms.includes(platformOf(a.provider_key)!)).map((a) => a.id));
+      if (!list.length) setMsg({ ok: false, text: t.noAccounts });
+    } catch (e) {
+      const st = (e as { status?: number }).status;
+      setMsg({ ok: false, text: st === 401 || st === 403 ? t.keyError : t.netError });
+      setAccounts(null);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const send = async () => {
+    const base = normalizeBase(mBase);
+    if (!base || !accounts) return;
+    const by: Partial<Record<SocialPlatform, number[]>> = {};
+    for (const a of accounts) {
+      const p = platformOf(a.provider_key);
+      if (p && chosen.includes(a.id)) (by[p] ??= []).push(a.id);
+    }
+    setBusy(true);
+    setMsg(null);
+    try {
+      const r = await sendToMentalist(base, mKey.trim(), pack.posts, by, { mode, ref: `${fileBase}-${pack.posts[0]?.date ?? start}` });
+      const first = r.failed[0]?.message;
+      setMsg({ ok: !r.failed.length, text: t.result(r.sent, r.duplicates, r.skipped, r.failed.length) + (first ? ` (${first})` : "") });
+    } catch {
+      setMsg({ ok: false, text: t.netError });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendHook = async () => {
+    setHookMsg(null);
+    try {
+      await sendToWebhook(hook.trim(), { source: "prompter.monster", type: "social_pack", project: { name: s.name, pitch: s.pitch }, title: pack.title, posts: pack.posts });
+      setHookMsg({ ok: true, text: t.webhookDone });
+    } catch {
+      setHookMsg({ ok: false, text: t.webhookError });
+    }
+  };
+
+  return (
+    <div className="space-y-4" data-pm="social-pack">
+      <p className="text-[13px] text-zinc-400">{t.intro}</p>
+      <div className="rounded-2xl bg-ink-900 border border-ink-600 p-4 space-y-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="w-20 text-[11px] uppercase tracking-wider text-zinc-500">{t.weeks}</span>
+          <button type="button" className={pill(weeks === 1)} onClick={() => setWeeks(1)}>{t.week1}</button>
+          <button type="button" className={pill(weeks === 2)} onClick={() => setWeeks(2)}>{t.week2}</button>
+          <span className="ml-3 text-[11px] uppercase tracking-wider text-zinc-500">{t.start}</span>
+          <input type="date" value={start} onChange={(e) => setStart(e.target.value)} className="h-8 rounded-lg bg-ink-950 border border-ink-600 px-2 text-[12px] text-white [color-scheme:dark]" />
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="w-20 text-[11px] uppercase tracking-wider text-zinc-500">{t.platforms}</span>
+          {SOCIAL_PLATFORMS.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              aria-pressed={platforms.includes(p.id)}
+              className={pill(platforms.includes(p.id))}
+              onClick={() => setPlatforms((cur) => (cur.includes(p.id) ? (cur.length > 1 ? cur.filter((x) => x !== p.id) : cur) : [...cur, p.id]))}
+            >
+              {p.name}
+            </button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="w-20 text-[11px] uppercase tracking-wider text-zinc-500">{t.link}</span>
+          <input value={link} onChange={(e) => setLink(e.target.value)} placeholder={t.linkPh} className={`${input} max-w-md`} />
+        </div>
+      </div>
+
+      <div className="space-y-3">
+        {days.map((d) => {
+          const ps = pack.posts.filter((p) => p.day === d);
+          return (
+            <div key={d} className="rounded-2xl bg-ink-900 border border-ink-600 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-bold">{ps[0].angleLabel}</span>
+                <span className="text-[11px] text-zinc-500 tabular-nums">{ps[0].date}</span>
+              </div>
+              {ps.map((p) => (
+                <div key={p.id} className="space-y-1">
+                  <Block title={`${pname(p.platform)} · ${p.time}`} text={p.text} c={c} />
+                  <p className="text-[11px] text-zinc-500 px-1">
+                    <span className="text-zinc-400">{t.media}:</span> {p.media}
+                  </p>
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[12px] text-zinc-400 mr-1">{t.files}:</span>
+        <button type="button" className="h-9 px-3 rounded-lg bg-ink-800 border border-ink-600 text-[12px] font-semibold inline-flex items-center gap-1.5" onClick={() => downloadText(`${fileBase}-sosyal.csv`, "\ufeff" + pack.csv, "text/csv;charset=utf-8")}>
+          <Download className="w-3.5 h-3.5" aria-hidden /> CSV
+        </button>
+        <button type="button" className="h-9 px-3 rounded-lg bg-ink-800 border border-ink-600 text-[12px] font-semibold inline-flex items-center gap-1.5" onClick={() => downloadText(`${fileBase}-sosyal.json`, JSON.stringify({ title: pack.title, posts: pack.posts }, null, 2), "application/json")}>
+          <Download className="w-3.5 h-3.5" aria-hidden /> JSON
+        </button>
+        <button type="button" className="h-9 px-3 rounded-lg bg-ink-800 border border-ink-600 text-[12px] font-semibold inline-flex items-center gap-1.5" onClick={() => downloadText(`${fileBase}-sosyal.md`, pack.markdown, "text/markdown;charset=utf-8")}>
+          <Download className="w-3.5 h-3.5" aria-hidden /> Markdown
+        </button>
+      </div>
+
+      <div className="rounded-2xl bg-ink-900 border border-ink-600 p-4 space-y-4" data-pm="social-send">
+        <div>
+          <h3 className="text-[14px] font-bold">{t.sendTitle}</h3>
+          <p className="text-[12px] text-zinc-500 mt-0.5">{t.sendNote}</p>
+        </div>
+
+        <div className="rounded-xl border border-lime-400/40 bg-lime-400/[0.04] p-3 space-y-2.5" data-pm="send-mentalist">
+          <div className="flex items-center gap-2">
+            <span className="text-[14px] font-bold">Mentalist</span>
+            <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-lime-400 text-black">{t.ours}</span>
+          </div>
+          <p className="text-[12px] text-zinc-400">{t.mentalistDesc}</p>
+          <div className="grid sm:grid-cols-2 gap-2">
+            <label className="text-[11px] text-zinc-500 space-y-1">
+              <span>{t.address}</span>
+              <input value={mBase} onChange={(e) => setMBase(e.target.value)} className={input} />
+            </label>
+            <label className="text-[11px] text-zinc-500 space-y-1">
+              <span>{t.apiKey}</span>
+              <input type="password" autoComplete="off" value={mKey} onChange={(e) => setMKey(e.target.value)} className={input} />
+            </label>
+          </div>
+          <p className="text-[11px] text-zinc-500">
+            {t.mentalistKeyHelp} {t.noAccount}{" "}
+            <a href={normalizeBase(mBase) ?? MENTALIST_DEFAULT_URL} target="_blank" rel="noopener noreferrer" className="text-lime-300 underline">{t.openMentalist}</a>
+          </p>
+          <button type="button" disabled={busy || !mKey.trim() || !normalizeBase(mBase)} onClick={() => void loadAccounts()} className="h-9 px-3 rounded-lg bg-ink-800 border border-ink-600 text-[12px] font-semibold disabled:opacity-40">
+            {busy && !accounts ? t.loading : t.loadAccounts}
+          </button>
+
+          {accounts && accounts.length > 0 && (
+            <div className="space-y-2">
+              <div className="flex flex-wrap gap-1.5">
+                {accounts.map((a) => {
+                  const p = platformOf(a.provider_key);
+                  const usable = !!p && platforms.includes(p);
+                  const on = chosen.includes(a.id);
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      disabled={!usable}
+                      aria-pressed={on}
+                      title={usable ? a.provider_key : t.otherPlatform}
+                      onClick={() => setChosen((cur) => (cur.includes(a.id) ? cur.filter((x) => x !== a.id) : [...cur, a.id]))}
+                      className={`${pill(on && usable)} disabled:opacity-40`}
+                    >
+                      {(p ? pname(p) : a.provider_key) + " · " + (a.display_name || a.username)}
+                    </button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] uppercase tracking-wider text-zinc-500">{t.mode}</span>
+                <button type="button" className={pill(mode === "draft")} onClick={() => setMode("draft")}>{t.modeDraft}</button>
+                <button type="button" className={pill(mode === "scheduled")} onClick={() => setMode("scheduled")}>{t.modeScheduled}</button>
+              </div>
+              {(platforms.includes("instagram") || platforms.includes("tiktok")) && <p className="text-[11px] text-zinc-500">{t.mediaNote}</p>}
+              <button type="button" disabled={busy || !chosen.length} onClick={() => void send()} className="h-10 px-4 rounded-xl bg-lime-400 text-black text-[13px] font-bold disabled:opacity-40">
+                {busy ? t.sending : t.send}
+              </button>
+            </div>
+          )}
+          {msg && <p className={`text-[12px] ${msg.ok ? "text-lime-300" : "text-amber-300"}`} role="status">{msg.text}</p>}
+        </div>
+
+        <div className="rounded-xl border border-ink-600 p-3 space-y-2" data-pm="send-webhook">
+          <span className="text-[14px] font-bold">{t.webhookTitle}</span>
+          <p className="text-[12px] text-zinc-400">{t.webhookDesc}</p>
+          <div className="flex flex-col sm:flex-row gap-2">
+            <input value={hook} onChange={(e) => setHook(e.target.value)} placeholder={t.webhookPh} className={input} />
+            <button type="button" disabled={!hook.trim()} onClick={() => void sendHook()} className="h-9 px-3 shrink-0 rounded-lg bg-white text-black text-[12px] font-bold disabled:opacity-40">{t.webhookSend}</button>
+          </div>
+          {hookMsg && <p className={`text-[12px] ${hookMsg.ok ? "text-lime-300" : "text-amber-300"}`} role="status">{hookMsg.text}</p>}
+        </div>
+        <p className="text-[11px] text-zinc-500">{t.soon}</p>
+      </div>
     </div>
   );
 }

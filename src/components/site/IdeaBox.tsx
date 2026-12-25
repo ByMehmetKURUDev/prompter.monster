@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUp, Bot, Clapperboard, FileText, FolderGit2 as Github, Globe, LayoutTemplate, ListChecks, Loader2, Mic, MicOff, Paperclip, Plus, Settings2, Smartphone, X } from "lucide-react";
+import { ArrowUp, Bot, Clapperboard, Megaphone, FileText, FolderGit2 as Github, Globe, LayoutTemplate, ListChecks, Loader2, Mic, MicOff, Paperclip, Plus, Settings2, Smartphone, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { IDEA_MAX, type IdeaKind } from "@/lib/idea-detect";
@@ -10,13 +10,15 @@ import type { OutputFormat, OutputLang } from "@/lib/types";
 
 const COPY = {
   tr: {
-    tabs: { web: "Web uygulaması", mobile: "Mobil uygulama", agent: "AI ajanı", landing: "Açılış sayfası", video: "Tanıtım videosu" },
+    tabs: { web: "Web uygulaması", mobile: "Mobil uygulama", agent: "AI ajanı", landing: "Açılış sayfası", video: "Tanıtım videosu", social: "Sosyal medya" },
     label: "Proje fikrin",
     placeholder: "Fikrini birkaç cümleyle yaz. Örnek: Kuaförler için online randevu, kaporalı ödeme ve SMS hatırlatma.",
     send: "Planı ve promptu hazırla",
     sendPlan: "Proje planını hazırla",
     sendShort: "Hazırla",
     sendVideo: "Video paketini hazırla",
+    sendSocial: "Gönderileri hazırla",
+    placeholderSocial: "Ürününü anlat. Örnek: Kuaför randevu uygulamam için 2 haftalık lansman gönderileri.",
     placeholderVideo: "Ürününü ya da kampanyanı anlat. Örnek: Kuaför randevu uygulamam için 30 saniyelik Instagram tanıtımı.",
     hint: "Ücretsiz, kayıt gerekmez. Fikrin yalnız tarayıcında kalır; kodu kendi AI aracın (Cursor, Claude Code, Lovable) yazar.",
     tryTitle: "Nereden başlayacağını bilmiyor musun? Bunlardan birini dene:",
@@ -51,13 +53,15 @@ const COPY = {
     ],
   },
   en: {
-    tabs: { web: "Web app", mobile: "Mobile app", agent: "AI agent", landing: "Landing page", video: "Promo video" },
+    tabs: { web: "Web app", mobile: "Mobile app", agent: "AI agent", landing: "Landing page", video: "Promo video", social: "Social media" },
     label: "Your project idea",
     placeholder: "Describe your idea in a few sentences. Example: online booking for hair salons with deposits and SMS reminders.",
     send: "Build my plan and prompt",
     sendPlan: "Build my project plan",
     sendShort: "Build",
     sendVideo: "Build my video pack",
+    sendSocial: "Build my posts",
+    placeholderSocial: "Describe your product. Example: two weeks of launch posts for my salon booking app.",
     placeholderVideo: "Describe your product or campaign. Example: a 30-second Instagram promo for my salon booking app.",
     hint: "Free, no sign-up. Your idea stays in your browser; your own AI tool (Cursor, Claude Code, Lovable) writes the code.",
     tryTitle: "Not sure where to start? Try one of these:",
@@ -99,6 +103,7 @@ const KINDS: { id: IdeaKind; icon: typeof Globe }[] = [
   { id: "agent", icon: Bot },
   { id: "landing", icon: LayoutTemplate },
   { id: "video", icon: Clapperboard },
+  { id: "social", icon: Megaphone },
 ];
 
 type Attachment = { id: string; label: string; text: string; kind: "file" | "repo"; name?: string };
@@ -324,7 +329,7 @@ export function IdeaBox({ locale }: { locale: Locale }) {
           onKeyDown={onKey}
           rows={3}
           maxLength={IDEA_MAX}
-          placeholder={kind === "video" ? c.placeholderVideo : c.placeholder}
+          placeholder={kind === "video" ? c.placeholderVideo : kind === "social" ? c.placeholderSocial : c.placeholder}
           className="w-full resize-none bg-transparent px-2 py-1.5 text-[15px] leading-relaxed text-zinc-100 placeholder:text-zinc-500 outline-none"
         />
         {(files.length > 0 || plan || lang || format) && (
@@ -457,7 +462,7 @@ export function IdeaBox({ locale }: { locale: Locale }) {
               disabled={!ready}
               className="h-10 px-4 rounded-xl bg-gradient-to-r from-lime to-violet text-black text-[13px] font-black flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed"
             >
-              <span className="hidden sm:inline">{kind === "video" ? c.sendVideo : plan ? c.sendPlan : c.send}</span>
+              <span className="hidden sm:inline">{kind === "video" ? c.sendVideo : kind === "social" ? c.sendSocial : plan ? c.sendPlan : c.send}</span>
               <span className="sm:hidden">{c.sendShort}</span>
               <ArrowUp className="w-4 h-4" aria-hidden />
             </button>

@@ -4,7 +4,7 @@
  * The idea text itself is never sent to the server; it travels in the Studio URL (?idea=) and stays in the browser.
  */
 
-export type IdeaKind = "web" | "mobile" | "agent" | "landing" | "video";
+export type IdeaKind = "web" | "mobile" | "agent" | "landing" | "video" | "social";
 
 /** Tab on the idea box → the project type used when the text doesn't name a better one. */
 export const KIND_TYPE: Record<IdeaKind, string> = {
@@ -14,6 +14,7 @@ export const KIND_TYPE: Record<IdeaKind, string> = {
   landing: "landing",
   // A promo video is for any product: the text picks the type, as on the web tab.
   video: "saas-dash",
+  social: "saas-dash",
 };
 
 const RULES: [string, RegExp][] = [
@@ -49,7 +50,7 @@ function norm(s: string): string {
 
 /** Project type for an idea; tabs other than "web" win when the text has no stronger hint. */
 export function detectType(idea: string, kindIn: IdeaKind = "web"): string {
-  const kind: IdeaKind = kindIn === "video" ? "web" : kindIn;
+  const kind: IdeaKind = kindIn === "video" || kindIn === "social" ? "web" : kindIn;
   const text = norm(idea);
   for (const [type, re] of RULES) {
     if (!re.test(text)) continue;

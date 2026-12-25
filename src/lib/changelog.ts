@@ -22,6 +22,21 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: "4.30",
+    date: "2026-12-26",
+    title: "Sosyal medya paketi ve kendi aracına gönderme: Mentalist, webhook, CSV / JSON",
+    items: [
+      "Proje alanına 'Sosyal' sekmesi: X, LinkedIn, Instagram, TikTok için 1 ya da 2 haftalık lansman takvimi (duyuru, sorun, özellik, nasıl kullanılır, perde arkası, soru, davet), kanal başına biçim (X ≤ 280), görsel önerisi. src/lib/social-pack.ts; AI yok, ağ yok.",
+      "Mentalist'e gönder (src/lib/social-send.ts): kullanıcının Mentalist otomasyon API anahtarıyla, doğrudan tarayıcıdan; hesaplar /accounts ile gelir, gönderiler taslak (varsayılan) ya da takvim tarihine planlı düşer; external_reference ile tekrar göndermek kopya üretmez. Anahtar saklanmaz, sunucumuzdan geçmez.",
+      "Webhook: her araç için (Zapier, Make, n8n, kendi sunucusu) paketin tamamı tek POST. CSV / JSON / Markdown indirme.",
+      "Fikir kutusuna 'Sosyal medya' sekmesi: Proje alanı → Sosyal açılır. Testler: tests/social-pack.test.ts.",
+    ],
+    public: {
+      tr: { title: "Sosyal medya paketi", items: ["Projen için 2 haftalık hazır gönderiler (X, LinkedIn, Instagram, TikTok). Kopyala, CSV indir ya da tek tıkla Mentalist'e veya webhook ile kendi aracına gönder."] },
+      en: { title: "Social media pack", items: ["Two weeks of ready-to-post copy for your project (X, LinkedIn, Instagram, TikTok). Copy it, download a CSV, or send it to Mentalist or your own tool via webhook in one click."] },
+    },
+  },
+  {
     version: "4.29",
     date: "2026-12-25",
     title: "Tanıtım videosu paketi: senaryo, sahneler, Higgsfield / Kling / Veo / Runway promptları",
